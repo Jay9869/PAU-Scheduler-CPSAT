@@ -1889,6 +1889,36 @@ def handle_internal_error(e):
         'details': str(e)
     }), 500
 
+@app.route('/validate-excel', methods=['POST'])
+def validate_excel_only():
+    """Check an Excel template and return the full validation report without scheduling anything."""
+    if 'file' not in request.files or request.files['file'].filename == '':
+        return jsonify({'error': 'No file provided'}), 400
+    file = request.files['file']
+    if not allowed_file(file.filename):
+        return jsonify({'error': 'Invalid file type. Please upload .xlsx files only'}), 400
+    tmp_path = None
+    try:
+        from transformer_api import validate_excel_structure
+        from input_validation import validate_input_workbook
+        tmp = tempfile.NamedTemporaryFile(delete=False, suffix='.xlsx')
+        tmp_path = tmp.name
+        tmp.close()
+        file.save(tmp_path)
+        ok, msg = validate_excel_structure(tmp_path)
+        if not ok:
+            return jsonify({'error': f'Excel validation failed: {msg}'}), 400
+        return jsonify({'validation': validate_input_workbook(tmp_path)}), 200
+    except Exception as exc:
+        return jsonify({'error': f'Validation failed: {exc}'}), 500
+    finally:
+        if tmp_path and os.path.exists(tmp_path):
+            try:
+                os.remove(tmp_path)
+            except Exception:
+                pass
+
+
 @app.route('/upload-excel', methods=['POST'])
 def upload_excel():
     """Upload Excel and transform into internal input_data used by DE."""
@@ -1933,6 +1963,30 @@ def upload_excel():
         is_valid, validation_message = validate_excel_structure(file_path)
         if not is_valid:
             return jsonify({'error': f'Excel validation failed: {validation_message}'}), 400
+
+        # Content checks (bad numbers, unknown groups/lecturers, impossible workloads, ...).
+        # INPUT_VALIDATION=off disables them; =warn reports errors but does not block the upload.
+        validation_report = None
+        mode = os.environ.get('INPUT_VALIDATION', 'on').strip().lower()
+        if mode != 'off':
+            try:
+                from input_validation import validate_input_workbook, format_report_text
+                validation_report = validate_input_workbook(file_path)
+                print(f"[UPLOAD] Input validation: {validation_report['summary']}")
+                if validation_report['errors'] and mode != 'warn':
+                    try:
+                        os.remove(file_path)
+                    except Exception:
+                        pass
+                    return jsonify({
+                        'error': 'The Excel file has problems that must be fixed before a timetable can be generated.\n'
+                                 + format_report_text(validation_report),
+                        'validation': validation_report,
+                    }), 400
+            except Exception as val_exc:
+                # A bug in the validator must never block a good upload.
+                print(f"[UPLOAD] Input validation skipped: {val_exc}")
+                validation_report = None
 
         try:
             json_data = transform_excel_to_json(file_path)
@@ -1986,7 +2040,8 @@ def upload_excel():
             'upload_id': upload_id,
             'filename': filename,
             'file_size': os.path.getsize(file_path),
-            'preview': preview_data
+            'preview': preview_data,
+            'validation': validation_report,
         }), 200
 
     except Exception as exc:

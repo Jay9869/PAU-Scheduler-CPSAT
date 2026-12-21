@@ -15,6 +15,7 @@ const TimetableGenerator = () => {
   const [generatedData, setGeneratedData] = useState([]);
   const [showInstructions, setShowInstructions] = useState(false);
   const [error, setError] = useState('');
+  const [inputValidation, setInputValidation] = useState(null); // warnings found in the uploaded template
 
   const [generations, setGenerations] = useState('');
 
@@ -22,6 +23,7 @@ const TimetableGenerator = () => {
     console.log('File selected:', file);
     setSelectedFile(file);
     setError('');
+    setInputValidation(null);
     setGeneratedData([]);
     setUploadId(null); // Reset upload ID
     setGenerations('');
@@ -37,6 +39,7 @@ const TimetableGenerator = () => {
     setProgressText('');
     setGeneratedData([]);
     setError('');
+    setInputValidation(null);
     setGenerations('');
   };
 
@@ -143,6 +146,7 @@ const TimetableGenerator = () => {
         }
 
         setUploadId(currentUploadId);
+        setInputValidation(uploadResponse?.meta?.validation || null);
         await startGeneration(currentUploadId);
         return;
       } catch (err) {
@@ -258,8 +262,42 @@ const TimetableGenerator = () => {
           </>
         )}
 
+        {inputValidation && inputValidation.grouped && inputValidation.grouped.some((g) => g.severity !== 'info') && (
+          <div className="input-warnings" style={{
+            color: '#664d03',
+            backgroundColor: '#fff3cd',
+            border: '1px solid #ffecb5',
+            borderRadius: '4px',
+            padding: '12px',
+            marginTop: '16px',
+            fontSize: '14px'
+          }}>
+            <strong>
+              Your Excel file was accepted, but {inputValidation.summary.warnings} thing(s) look wrong or risky.
+            </strong>{' '}
+            The timetable is being generated anyway; fixing these and uploading again gives a more reliable result.
+            {inputValidation.grouped.filter((g) => g.severity !== 'info').map((g) => (
+              <details key={g.code} style={{ marginTop: '8px' }}>
+                <summary style={{ cursor: 'pointer' }}>
+                  <strong>{g.title}</strong> ({g.count})
+                </summary>
+                <ul style={{ margin: '6px 0 0 18px' }}>
+                  {g.items.slice(0, 15).map((it, idx) => (
+                    <li key={idx}>
+                      {it.sheet ? `[${it.sheet}${it.row ? ' row ' + it.row : ''}] ` : ''}{it.message}
+                      {it.fix ? <em> {'\u2192'} {it.fix}</em> : null}
+                    </li>
+                  ))}
+                  {g.items.length > 15 && <li>... and {g.items.length - 15} more</li>}
+                </ul>
+              </details>
+            ))}
+          </div>
+        )}
+
         {error && (
           <div className="error-message" style={{ 
+            whiteSpace: 'pre-wrap',
             color: '#dc3545', 
             backgroundColor: '#f8d7da',
             border: '1px solid #f5c6cb',
