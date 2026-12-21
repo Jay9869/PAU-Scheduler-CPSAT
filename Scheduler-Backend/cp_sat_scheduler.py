@@ -25,6 +25,9 @@ from ortools.sat.python import cp_model
 from constraints import Constraints
 
 
+LAST_SOLVE_STATS: Dict[str, Any] = {}
+
+
 class CpSatInfeasibleError(RuntimeError):
     def __init__(self, message: str, *, diagnostic: Optional[dict] = None):
         super().__init__(message)
@@ -36,11 +39,19 @@ class CpSatRepairConfig:
     time_limit_seconds: float = 600.0  # 0-violation mode: allow up to 10 minutes (600s) for hard-feasibility
     num_workers: int = 8
     minimize_changes: bool = False  # Prioritize hard-feasibility over minimal changes
-    log_search: bool = False
     two_stage: bool = False  # Single-stage: find 0 hard violations (no soft optimization phase)
     optimize_soft_terms: bool = False  # When False, skip soft objective (hard-feasible only)
     stop_after_first_solution: bool = False  # When True, return first hard-feasible solution
     use_presolve: bool = True  # Disable to avoid heavy presolve on large models
+
+    # --- Reproducibility / budget controls (added) ---
+    random_seed: int = 20260101          # fixed => same search on every machine
+    deterministic_time: Optional[float] = None  # if set, stop on solver 'deterministic time' (machine independent)
+    late_as_soft: bool = False           # True: last-hour classes are a heavy soft penalty instead of a hard rule
+    late_soft_weight: int = 5_000_000    # per late class when late_as_soft=True
+    relative_gap: float = 0.0            # stop early when proven within this gap (0 = prove optimal)
+    extra_solver_params: Tuple[Tuple[str, Any], ...] = ()   # (name, value) pairs copied onto solver.parameters
+    log_search: bool = False
 
     # Constraint toggles (0-violation mode: enforce ALL)
     enforce_break_time: bool = True
@@ -572,6 +583,16 @@ def repair_timetable_with_cpsat(
                 # Break time (hard when enabled)
                 if cfg.enforce_break_time and _is_break_timeslot(input_data, t_idx):
                     continue
+
+                # Last hour of the day: remove from the domain when late classes are a hard rule.
+                # (Presolve-level pruning is far stronger than a reified indicator that must be 0.)
+                if cfg.enforce_late_classes and (not cfg.late_as_soft):
+                    try:
+                        _hpd = int(getattr(input_data, "hours", 0) or 0)
+                    except Exception:
+                        _hpd = 0
+                    if _hpd > 0 and (t_idx % _hpd) == _hpd - 1:
+                        continue
 
                 # Lecturer schedule day/time availability (hard)
                 if faculty_id is not None:
@@ -1191,37 +1212,18 @@ def repair_timetable_with_cpsat(
                 model.add_allowed_assignments([room_var[eid], is_tyd], pairs)
                 soft_priority_terms['building_assignments'].append(2000 * is_tyd)
 
-    # 7. Extremely late classes (17:30). Strongly discourage unless absolutely necessary.
+    # 7. Extremely late classes (last hour of the day).
+    #    Hard mode: forbidden outright (slow to find a first solution on small CPUs).
+    #    Soft mode (late_as_soft): flat heavy penalty per late class; the solver drives it to 0
+    #    but can never fail to return a timetable because of it.
     if cfg.enforce_late_classes and hours_per_day > 0 and days > 0:
         for eid in event_ids:
-            ev = events_map[eid]
-            group = getattr(ev, 'student_group', None)
-            
             late = model.new_bool_var(f"late_e{eid}")
             model.add(hour_var[eid] == hours_per_day - 1).OnlyEnforceIf(late)
             model.add(hour_var[eid] != hours_per_day - 1).OnlyEnforceIf(late.Not())
-            
-            late_weight = 80000
-            if group is not None:
-                if not bool(getattr(group, 'is_sst', False)):
-                    late_weight += 50000
-                
-                req_hours = sum(int(x) for x in getattr(group, 'hours_required', []) or [])
-                has_4c = False
-                for cid in getattr(group, 'courseIDs', []) or []:
-                    c = None
-                    try: c = input_data.getCourse(cid)
-                    except Exception: pass
-                    if c and int(getattr(c, 'credits', 0) or 0) >= 4:
-                        has_4c = True; break
-                if req_hours > 0 and req_hours <= 18 and not has_4c:
-                    late_weight += 600000
-                    
-            soft_priority_terms['extremely_late_classes'].append(late_weight * 1500000 * late)
-            # If late classes are enforced as a hard requirement, ensure no event
-            # ends up in the final hour by adding the indicator to hard_must_hold.
-            # This makes 17:30 placements impossible unless input is infeasible.
-            if cfg.enforce_late_classes:
+            if cfg.late_as_soft:
+                soft_priority_terms['extremely_late_classes'].append(int(cfg.late_soft_weight) * late)
+            else:
                 hard_must_hold.append(late)
 
     for viol in hard_must_hold:
@@ -1240,18 +1242,36 @@ def repair_timetable_with_cpsat(
         model.minimize(sum(objective_terms))
 
     solver = cp_model.CpSolver()
-    
-    # RE-ENABLE THE TIME LIMIT (It will stop at 120 seconds)
-    solver.parameters.max_time_in_seconds = float(cfg.time_limit_seconds)
-    
-    solver.parameters.num_search_workers = int(max(1, cfg.num_workers))
-    
-    # FORCE LOGGING TO TRUE so you can see it calculating in the terminal
-    solver.parameters.log_search_progress = True
+    import os as _os
+    workers = int(max(1, cfg.num_workers))
+    workers = min(workers, max(1, _os.cpu_count() or 1))   # never oversubscribe the container
+    solver.parameters.num_search_workers = workers
+    solver.parameters.max_time_in_seconds = float(cfg.time_limit_seconds)  # wall-clock safety cap
+    if cfg.deterministic_time:
+        solver.parameters.max_deterministic_time = float(cfg.deterministic_time)
+    solver.parameters.random_seed = int(cfg.random_seed)
+    solver.parameters.log_search_progress = bool(cfg.log_search)
     solver.parameters.stop_after_first_solution = bool(cfg.stop_after_first_solution)
     solver.parameters.cp_model_presolve = bool(cfg.use_presolve)
+    if cfg.relative_gap and cfg.relative_gap > 0:
+        solver.parameters.relative_gap_limit = float(cfg.relative_gap)
 
+    for _k, _v in cfg.extra_solver_params:
+        setattr(solver.parameters, _k, _v)
+
+    _t0 = time.time()
     status = solver.solve(model)
+    try:
+        LAST_SOLVE_STATS.clear()
+        LAST_SOLVE_STATS.update({
+            'status': solver.status_name(status),
+            'objective': (solver.objective_value if status in (cp_model.OPTIMAL, cp_model.FEASIBLE) and cfg.optimize_soft_terms and objective_terms else None),
+            'best_bound': (solver.best_objective_bound if cfg.optimize_soft_terms and objective_terms else None),
+            'wall_seconds': round(time.time() - _t0, 2),
+            'workers': workers,
+        })
+    except Exception:
+        pass
 
     # Accept both OPTIMAL and FEASIBLE. For web apps, we must not wait for perfection.
     # FEASIBLE = hard constraints satisfied, soft penalties may not be ideal
@@ -1311,3 +1331,103 @@ def repair_timetable_with_cpsat(
 
     # 0-violation mode: no two-stage (single-stage hard-feasibility already enforced soft==0)
     return out
+
+
+
+# =============================================================================
+# Staged solve (added): always returns a hard-feasible timetable if one exists,
+# then spends the remaining budget improving soft penalties, and reports how far
+# from provably-optimal the answer is.
+# =============================================================================
+def build_staged_configs(
+    *,
+    total_budget_seconds: float = 240.0,
+    num_workers: int = 2,
+    random_seed: int = 20260101,
+    stage1_fraction: float = 0.35,
+    late_as_soft: bool = False,
+    deterministic_time: Optional[float] = None,
+) -> Tuple[CpSatRepairConfig, CpSatRepairConfig]:
+    """Return (stage1_feasibility_cfg, stage2_optimize_cfg)."""
+    common = dict(
+        num_workers=int(num_workers),
+        random_seed=int(random_seed),
+        minimize_changes=False,          # the DE seed is random; pulling towards it only hurts
+        two_stage=False,
+        use_presolve=True,
+        enforce_break_time=True,
+        enforce_same_course_same_room_per_day=True,
+        enforce_no_free_day=True,
+        enforce_three_unit_split_across_days=True,
+        enforce_lecturer_workload=True,
+        enforce_building_assignments=False,
+        enforce_late_classes=True,
+        enforce_consecutive_slots=True,
+        late_as_soft=bool(late_as_soft),
+        required_soft_zero_bands=(),     # NOTHING soft is forced to 0 (workload==0 is provably infeasible here)
+    )
+    s1_time = max(20.0, float(total_budget_seconds) * float(stage1_fraction))
+    s2_time = max(10.0, float(total_budget_seconds) - s1_time)
+    cfg1 = CpSatRepairConfig(
+        time_limit_seconds=s1_time,
+        optimize_soft_terms=False,
+        stop_after_first_solution=True,
+        **common,
+    )
+    cfg2 = CpSatRepairConfig(
+        time_limit_seconds=s2_time,
+        optimize_soft_terms=True,
+        stop_after_first_solution=False,
+        deterministic_time=deterministic_time,
+        **common,
+    )
+    return cfg1, cfg2
+
+
+def solve_timetable_staged(
+    input_data,
+    seed_chromosome: Optional[np.ndarray] = None,
+    *,
+    total_budget_seconds: float = 240.0,
+    num_workers: int = 2,
+    random_seed: int = 20260101,
+    deterministic_time: Optional[float] = None,
+    log=print,
+) -> Tuple[np.ndarray, Dict[str, Any]]:
+    """Stage 1: any hard-feasible timetable (fast).  Stage 2: minimise soft penalties, hinted by stage 1.
+
+    Returns (chromosome, report).  Raises CpSatInfeasibleError only if stage 1 cannot find a feasible
+    timetable inside its budget (then the caller may fall back to the DE seed).
+    """
+    cfg1, cfg2 = build_staged_configs(
+        total_budget_seconds=total_budget_seconds,
+        num_workers=num_workers,
+        random_seed=random_seed,
+        deterministic_time=deterministic_time,
+    )
+    report: Dict[str, Any] = {'stage1': None, 'stage2': None, 'improved': False}
+    t0 = time.time()
+
+    log(f"[CP-SAT] stage 1 (feasibility) budget={cfg1.time_limit_seconds:.0f}s workers={cfg1.num_workers}")
+    sol = repair_timetable_with_cpsat(input_data, seed_chromosome=seed_chromosome, config=cfg1)
+    report['stage1'] = dict(LAST_SOLVE_STATS, elapsed=round(time.time() - t0, 1))
+    log(f"[CP-SAT] stage 1 done in {time.time() - t0:.1f}s")
+
+    remaining = float(total_budget_seconds) - (time.time() - t0)
+    if remaining < 10.0:
+        return sol, report
+
+    cfg2 = replace(cfg2, time_limit_seconds=remaining)
+    log(f"[CP-SAT] stage 2 (optimise) budget={remaining:.0f}s")
+    try:
+        better = repair_timetable_with_cpsat(input_data, seed_chromosome=sol, config=cfg2)
+        report['stage2'] = dict(LAST_SOLVE_STATS, elapsed=round(time.time() - t0, 1))
+        report['improved'] = True
+        sol = better
+        obj, bound = report['stage2'].get('objective'), report['stage2'].get('best_bound')
+        if obj is not None and bound is not None and obj > 0:
+            report['optimality_gap_pct'] = round(100.0 * (obj - bound) / max(1.0, abs(obj)), 2)
+        log(f"[CP-SAT] stage 2 done: {report['stage2']}")
+    except CpSatInfeasibleError as e:
+        log(f"[CP-SAT] stage 2 returned nothing ({e}); keeping stage-1 timetable")
+    return sol, report

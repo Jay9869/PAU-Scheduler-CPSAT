@@ -3,52 +3,20 @@
   "Different Student Group Overlaps": [],
   "Lecturer Clashes": [],
   "Lecturer Schedule Conflicts (Day/Time)": [],
-  "Lecturer Workload Violations": [],
-  "Consecutive Slot Violations": [],
-  "Three Unit Split Violations": [
+  "Lecturer Workload Violations": [
     {
-      "course": "PAU-BUA 316",
-      "course_name": "Business Ethics",
-      "group": "Business Administration 3",
-      "times": [
-        "10:30",
-        "11:30",
-        "15:30"
-      ],
-      "day": "Mon",
-      "credits": 3,
-      "location": "PAU-BUA 316 for Business Administration 3",
-      "reason": "TYD 3-unit course has all 3 hours on the same day"
-    },
-    {
-      "course": "ACC 102",
-      "course_name": "Introduction to Financial Accounting II (ACC & FIN)",
-      "group": "Accounting Year 1",
-      "times": [
-        "8:30",
-        "15:30",
-        "16:30"
-      ],
+      "type": "Excessive Daily Hours",
+      "lecturer": "jiloekwe@pau.edu.ng",
       "day": "Fri",
-      "credits": 3,
-      "location": "ACC 102 for Accounting Year 1",
-      "reason": "TYD 3-unit course has all 3 hours on the same day"
-    },
-    {
-      "course": "PAU-FIN-112",
-      "course_name": "Introduction to Finance II",
-      "group": "Finance Year 1",
-      "times": [
-        "13:30",
-        "14:30",
-        "15:30"
-      ],
-      "day": "Wed",
-      "credits": 3,
-      "location": "PAU-FIN-112 for Finance Year 1",
-      "reason": "TYD 3-unit course has all 3 hours on the same day"
+      "hours_scheduled": 6,
+      "max_allowed": 4,
+      "courses": "UI/UX Design Essentials, Introduction to Data Science and Engineering",
+      "violation": "2 extra hours",
+      "location": "jiloekwe@pau.edu.ng on Fri"
     }
   ],
+  "Consecutive Slot Violations": [],
+  "Three Unit Split Violations": [],
   "Missing or Extra Classes": [],
   "missing_classes": {},
   "Same Course in Multiple Rooms on Same Day": [],
@@ -62,11 +30,11 @@
       "missing_days": 2,
       "low_free_days": [],
       "free_hours": [
-        8,
-        8,
         7,
         10,
-        10
+        8,
+        10,
+        8
       ],
       "location": "Mechanical Engineering Year 5 has 3/5 active days",
       "reason": "Courses are clustered or days lack free hours; spread across more days"
@@ -80,8 +48,8 @@
       "missing_days": 1,
       "low_free_days": [],
       "free_hours": [
-        10,
         8,
+        10,
         8,
         8,
         8

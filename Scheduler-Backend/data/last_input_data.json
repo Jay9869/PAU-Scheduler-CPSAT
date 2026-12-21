@@ -5401,7 +5401,7 @@
     {
       "Id": "Maiduguri",
       "name": "Maiduguri",
-      "capacity": 84,
+      "capacity": 64,
       "room_type": "Classroom",
       "building": "TYD",
       "notes": ""
@@ -5409,7 +5409,7 @@
     {
       "Id": "Ado-Ekiti",
       "name": "Ado-Ekiti",
-      "capacity": 84,
+      "capacity": 64,
       "room_type": "Classroom",
       "building": "TYD",
       "notes": ""
@@ -5417,7 +5417,7 @@
     {
       "Id": "Jalingo",
       "name": "Jalingo",
-      "capacity": 84,
+      "capacity": 85,
       "room_type": "Classroom",
       "building": "TYD",
       "notes": ""
@@ -5425,7 +5425,7 @@
     {
       "Id": "Zaria",
       "name": "Zaria",
-      "capacity": 84,
+      "capacity": 85,
       "room_type": "Classroom",
       "building": "TYD",
       "notes": ""
@@ -5433,7 +5433,7 @@
     {
       "Id": "Jos",
       "name": "Jos",
-      "capacity": 84,
+      "capacity": 60,
       "room_type": "Classroom",
       "building": "TYD",
       "notes": ""
@@ -5441,7 +5441,7 @@
     {
       "Id": "Enugu",
       "name": "Enugu",
-      "capacity": 84,
+      "capacity": 60,
       "room_type": "Classroom",
       "building": "TYD",
       "notes": ""
@@ -5449,7 +5449,7 @@
     {
       "Id": "Uyo",
       "name": "Uyo",
-      "capacity": 84,
+      "capacity": 48,
       "room_type": "Classroom",
       "building": "TYD",
       "notes": ""
@@ -5457,7 +5457,7 @@
     {
       "Id": "Lokoja",
       "name": "Lokoja",
-      "capacity": 84,
+      "capacity": 48,
       "room_type": "Classroom",
       "building": "TYD",
       "notes": ""
@@ -5473,7 +5473,7 @@
     {
       "Id": "Oshogbo",
       "name": "Oshogbo",
-      "capacity": 84,
+      "capacity": 48,
       "room_type": "Classroom",
       "building": "TYD",
       "notes": ""
@@ -5481,7 +5481,7 @@
     {
       "Id": "Umuahia",
       "name": "Umuahia",
-      "capacity": 84,
+      "capacity": 40,
       "room_type": "Classroom",
       "building": "TYD",
       "notes": ""
@@ -5489,7 +5489,7 @@
     {
       "Id": "Art_and_Graphics_Studio",
       "name": "Art and Graphics Studio",
-      "capacity": 84,
+      "capacity": 42,
       "room_type": "Classroom",
       "building": "TYD",
       "notes": ""
@@ -5497,7 +5497,7 @@
     {
       "Id": "Newsroom",
       "name": "Newsroom",
-      "capacity": 84,
+      "capacity": 30,
       "room_type": "Classroom",
       "building": "TYD",
       "notes": ""
@@ -5505,7 +5505,7 @@
     {
       "Id": "Port-Harcourt",
       "name": "Port-Harcourt",
-      "capacity": 84,
+      "capacity": 85,
       "room_type": "Classroom",
       "building": "TYD",
       "notes": ""
@@ -5513,7 +5513,7 @@
     {
       "Id": "TYD_Lenovo",
       "name": "TYD Lenovo",
-      "capacity": 84,
+      "capacity": 60,
       "room_type": "Comp Lab",
       "building": "TYD",
       "notes": ""
@@ -5521,7 +5521,7 @@
     {
       "Id": "TYD_Mac",
       "name": "TYD Mac",
-      "capacity": 84,
+      "capacity": 60,
       "room_type": "Comp Lab",
       "building": "TYD",
       "notes": ""
@@ -5529,7 +5529,7 @@
     {
       "Id": "Abeokuta",
       "name": "Abeokuta",
-      "capacity": 84,
+      "capacity": 32,
       "room_type": "Classroom",
       "building": "TYD",
       "notes": ""
@@ -5545,7 +5545,7 @@
     {
       "Id": "Ibadan",
       "name": "Ibadan",
-      "capacity": 84,
+      "capacity": 72,
       "room_type": "Classroom",
       "building": "TYD",
       "notes": ""
@@ -5553,7 +5553,7 @@
     {
       "Id": "Asaba",
       "name": "Asaba",
-      "capacity": 84,
+      "capacity": 72,
       "room_type": "Classroom",
       "building": "TYD",
       "notes": ""
@@ -5561,7 +5561,7 @@
     {
       "Id": "Engineering_Drawing_Studio",
       "name": "Engineering Drawing Studio",
-      "capacity": 84,
+      "capacity": 80,
       "room_type": "Classroom",
       "building": "SST",
       "notes": ""
@@ -5569,7 +5569,7 @@
     {
       "Id": "Electronics__Control_and_Telecomms_Lab",
       "name": "Electronics, Control and Telecomms Lab",
-      "capacity": 84,
+      "capacity": 50,
       "room_type": "Mechanics Lab",
       "building": "SST",
       "notes": ""
@@ -5577,7 +5577,7 @@
     {
       "Id": "Electrical_Power_and_Machines_Lab",
       "name": "Electrical Power and Machines Lab",
-      "capacity": 84,
+      "capacity": 50,
       "room_type": "Mechanics Lab",
       "building": "SST",
       "notes": ""
@@ -5585,7 +5585,7 @@
     {
       "Id": "SST_HP_Lab_1",
       "name": "SST HP Lab 1",
-      "capacity": 84,
+      "capacity": 48,
       "room_type": "Comp Lab",
       "building": "SST",
       "notes": ""
@@ -5593,7 +5593,7 @@
     {
       "Id": "Thermofluid_lab",
       "name": "Thermofluid lab",
-      "capacity": 84,
+      "capacity": 50,
       "room_type": "Fluid Mech Lab",
       "building": "SST",
       "notes": ""
@@ -5601,7 +5601,7 @@
     {
       "Id": "Mechanics_of_Machines",
       "name": "Mechanics of Machines",
-      "capacity": 84,
+      "capacity": 20,
       "room_type": "Mechanics Lab",
       "building": "SST",
       "notes": ""
@@ -5609,7 +5609,7 @@
     {
       "Id": "Classroom_1",
       "name": "Classroom 1",
-      "capacity": 84,
+      "capacity": 60,
       "room_type": "Classroom",
       "building": "SST",
       "notes": ""
@@ -5617,7 +5617,7 @@
     {
       "Id": "Classroom_2",
       "name": "Classroom 2",
-      "capacity": 84,
+      "capacity": 60,
       "room_type": "Classroom",
       "building": "SST",
       "notes": ""
@@ -5625,7 +5625,7 @@
     {
       "Id": "SST_HP_Lab_2",
       "name": "SST HP Lab 2",
-      "capacity": 84,
+      "capacity": 48,
       "room_type": "Comp Lab",
       "building": "SST",
       "notes": ""
@@ -5633,7 +5633,7 @@
     {
       "Id": "Chemistry_lab",
       "name": "Chemistry lab",
-      "capacity": 84,
+      "capacity": 50,
       "room_type": "Chem Lab",
       "building": "SST",
       "notes": ""
@@ -5641,7 +5641,7 @@
     {
       "Id": "Physics_and_Applied_Electricity_lab",
       "name": "Physics and Applied Electricity lab",
-      "capacity": 84,
+      "capacity": 50,
       "room_type": "Phy Lab",
       "building": "SST",
       "notes": ""
@@ -5649,7 +5649,7 @@
     {
       "Id": "Classroom_3",
       "name": "Classroom 3",
-      "capacity": 84,
+      "capacity": 60,
       "room_type": "Classroom",
       "building": "SST",
       "notes": ""
@@ -5657,7 +5657,7 @@
     {
       "Id": "Classroom_4",
       "name": "Classroom 4",
-      "capacity": 84,
+      "capacity": 60,
       "room_type": "Classroom",
       "building": "SST",
       "notes": ""
@@ -5665,7 +5665,7 @@
     {
       "Id": "Classroom_5",
       "name": "Classroom 5",
-      "capacity": 84,
+      "capacity": 60,
       "room_type": "Classroom",
       "building": "SST",
       "notes": ""
@@ -5673,7 +5673,7 @@
     {
       "Id": "Strength_of_Materials",
       "name": "Strength of Materials",
-      "capacity": 84,
+      "capacity": 15,
       "room_type": "Classroom",
       "building": "SST",
       "notes": ""
@@ -9051,8 +9051,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "MCM 110",
         "PAU-STC 111",
@@ -9072,8 +9072,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "PAU-MCM-108",
         "COM 404"
@@ -9092,8 +9092,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "CMS 102",
         "COM 412"
@@ -9113,7 +9113,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "MCM 102"
       ]
@@ -9124,15 +9124,15 @@
       "department": "Mass Communication",
       "status": "Adjunct",
       "avail_days": [
-        "Mon"
+        "ALL"
       ],
       "avail_times": {
-        "Mon": [
+        "All": [
           "ALL"
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "MCM 104",
         "COM 406",
@@ -9153,8 +9153,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "MCM 106"
       ]
@@ -9173,7 +9173,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "GST-112"
       ]
@@ -9191,8 +9191,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "MCM 202"
       ]
@@ -9211,7 +9211,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "PAU-MCM 218"
       ]
@@ -9229,8 +9229,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "MCM 201",
         "PAU-ACC-291",
@@ -9251,8 +9251,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "GST 212"
       ]
@@ -9270,8 +9270,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "PAU-MCM 292",
         "GST 312"
@@ -9290,8 +9290,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "MCM 204",
         "ISM 224"
@@ -9311,7 +9311,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "MCM 206"
       ]
@@ -9330,7 +9330,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "MCM 208"
       ]
@@ -9348,8 +9348,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "MCM 210",
         "MCM 308",
@@ -9370,7 +9370,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "MCM 212",
         "STC 104"
@@ -9390,7 +9390,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "MCM 214"
       ]
@@ -9409,7 +9409,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "MCM 216",
         "MCM 314"
@@ -9429,7 +9429,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "PAU-MCM 316"
       ]
@@ -9448,7 +9448,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "PAU-MCM 318"
       ]
@@ -9467,7 +9467,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "CMS 303",
         "STC 102"
@@ -9487,7 +9487,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "MCM 302",
         "CMS 102"
@@ -9506,8 +9506,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "MCM",
         "ISM 404"
@@ -9527,7 +9527,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "GST 312"
       ]
@@ -9546,7 +9546,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "ENT 312"
       ]
@@ -9565,7 +9565,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "MCM 310"
       ]
@@ -9584,7 +9584,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "MCM 312"
       ]
@@ -9602,8 +9602,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "COM 414",
         "ISM 113"
@@ -9622,8 +9622,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "GST-112",
         "GST 112"
@@ -9642,8 +9642,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "STC 106"
       ]
@@ -9661,8 +9661,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "ISM 111",
         "CMS 313"
@@ -9681,8 +9681,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "ISM 121",
         "PAU-ISM 210"
@@ -9702,7 +9702,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "PAU-ISM 115",
         "ISM 223"
@@ -9721,8 +9721,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "PAU-ISM 191",
         "PAU-ACC 191"
@@ -9742,7 +9742,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "ISM 211"
       ]
@@ -9760,8 +9760,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "ISM 212",
         "PAU-ISM 310"
@@ -9780,8 +9780,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "ISM 213"
       ]
@@ -9799,8 +9799,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "PAU-ISM 291 (GST 203)",
         "GST 111"
@@ -9820,7 +9820,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "ISM 323"
       ]
@@ -9839,7 +9839,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "CMS 311"
       ]
@@ -9858,7 +9858,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "CMS 312"
       ]
@@ -9877,7 +9877,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "PAU-ISM 308"
       ]
@@ -9896,7 +9896,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "ISM 314"
       ]
@@ -9915,7 +9915,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "ISM 406"
       ]
@@ -9933,8 +9933,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "ISM 413",
         "PAU-FMM 210"
@@ -9954,7 +9954,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "ISM 414",
         "PAU-ACC-207",
@@ -9975,7 +9975,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "ISM 416"
       ]
@@ -9994,7 +9994,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "FMM 102"
       ]
@@ -10013,7 +10013,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "PAU-FMM 106",
         "FMM 202"
@@ -10032,8 +10032,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "PAU-FMM 191",
         "PAU-ECO 191"
@@ -10052,8 +10052,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "FMM 206",
         "FMM 304"
@@ -10072,8 +10072,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "PAU-FMM 208",
         "FMM 304",
@@ -10094,7 +10094,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "PAU-FMM 210"
       ]
@@ -10113,7 +10113,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "PAU-FMM 212"
       ]
@@ -10131,8 +10131,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "FMM 306"
       ]
@@ -10151,7 +10151,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "FMM 306",
         "PAU\u2010FMM 312"
@@ -10171,7 +10171,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "PAU\u2010FMM 314"
       ]
@@ -10190,7 +10190,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "ACC 102",
         "PAU-BUA 108",
@@ -10212,7 +10212,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "PAU-ACC-104",
         "ECO 426",
@@ -10232,8 +10232,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "AMS 103"
       ]
@@ -10251,8 +10251,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "PAU ACC 105",
         "PAU-FIN-104"
@@ -10271,8 +10271,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "PAU-ACC 107",
         "PAU-FIN-112"
@@ -10291,8 +10291,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "AMS 101",
         "BUS 404",
@@ -10313,7 +10313,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "ACC 202",
         "ACC 303",
@@ -10334,7 +10334,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "ACC 203",
         "PAU-FIN 320"
@@ -10353,8 +10353,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "ACC 206"
       ]
@@ -10372,8 +10372,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "PAU-ACC-208",
         "PAU-FIN 309",
@@ -10393,8 +10393,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "PAU-ACC 312",
         "PAU-FIN 319",
@@ -10414,8 +10414,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "ACC 306",
         "ACC 406"
@@ -10434,8 +10434,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "ACC 302",
         "ACC 311",
@@ -10455,8 +10455,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "PAU-ACC 310",
         "PAU-FIN 314"
@@ -10475,8 +10475,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "ACC 405"
       ]
@@ -10494,8 +10494,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "ACC 408"
       ]
@@ -10513,8 +10513,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "ACC 403",
         "BUA 216",
@@ -10536,8 +10536,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "BUA 102",
         "BUA 205",
@@ -10558,8 +10558,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "PAU-BUA 107"
       ]
@@ -10578,7 +10578,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "PAU-BUA 109"
       ]
@@ -10597,7 +10597,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "PAU-BUA 110"
       ]
@@ -10615,8 +10615,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "PAU-BUA 191",
         "PAU-FIN-191"
@@ -10636,7 +10636,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "BUA 202",
         "BUA 304",
@@ -10657,7 +10657,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "BUA 203",
         "BUA 303"
@@ -10676,8 +10676,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "BUA 218",
         "PAU-BUA 315"
@@ -10696,8 +10696,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "PAU-BUA 206",
         "PAU-BUA 316",
@@ -10719,8 +10719,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "PAU-BUA 291",
         "PAU-BUA 317",
@@ -10741,8 +10741,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "BUS 406"
       ]
@@ -10760,8 +10760,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "PAU-FIN-111",
         "FIN 409",
@@ -10782,7 +10782,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "PAU-FIN- 113"
       ]
@@ -10800,8 +10800,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "FIN 217",
         "GET 502"
@@ -10820,8 +10820,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "PAU-FIN- 209",
         "PAU-CSC 293",
@@ -10841,8 +10841,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "PAU-FIN 321",
         "GST 302"
@@ -10861,8 +10861,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "ECO 104",
         "ECO 206",
@@ -10882,8 +10882,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "PAU-ECO 106"
       ]
@@ -10902,7 +10902,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "SSC 202",
         "PAU-ECO 316"
@@ -10921,8 +10921,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "PAU-ECO 208",
         "ECO 305",
@@ -10944,7 +10944,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "ECO 304"
       ]
@@ -10963,7 +10963,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "SSC 302",
         "ECO 421"
@@ -10983,7 +10983,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "PAU-ECO 317"
       ]
@@ -11001,8 +11001,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "PAU-ECO 318"
       ]
@@ -11021,7 +11021,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "PAU-ECO 320"
       ]
@@ -11039,8 +11039,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "PAU-ECO 392"
       ]
@@ -11058,8 +11058,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "ECO 422"
       ]
@@ -11077,8 +11077,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "BUS 301"
       ]
@@ -11096,8 +11096,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "GET 102"
       ]
@@ -11115,8 +11115,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "PAU-MCT 112",
         "GET 210",
@@ -11137,7 +11137,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "PAU-MCT 103",
         "PAU-MEE 103"
@@ -11157,7 +11157,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "PAU-MCT 104",
         "PAU-MEE 104",
@@ -11177,8 +11177,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "PHY 108",
         "PAU-EEE-104"
@@ -11197,8 +11197,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "CHM 102",
         "CHM 108"
@@ -11217,8 +11217,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "MTH 102"
       ]
@@ -11236,8 +11236,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "MTH 103"
       ]
@@ -11255,8 +11255,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "GST 112"
       ]
@@ -11275,7 +11275,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "GET 202",
         "PAU-MEE 312"
@@ -11294,8 +11294,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "GET 204",
         "PAU-MEE 322"
@@ -11315,7 +11315,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "GET 208",
         "PAU-EEE 208"
@@ -11334,8 +11334,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "GET 206",
         "PAU-MEE 306"
@@ -11354,8 +11354,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "PAU-MCE 204",
         "PAU-MEE 518"
@@ -11374,8 +11374,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "PAU-MEE 202",
         "EEE 202",
@@ -11397,8 +11397,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "GST 212",
         "GST212"
@@ -11417,8 +11417,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "MEE 306"
       ]
@@ -11436,8 +11436,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "GET 302",
         "PAU-EEE-112"
@@ -11456,8 +11456,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "GET 304",
         "GET 402",
@@ -11478,8 +11478,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "GET 307"
       ]
@@ -11497,8 +11497,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "PAU-MEE 310",
         "MEE 402"
@@ -11518,7 +11518,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "GET 404"
       ]
@@ -11537,7 +11537,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "PAU-MEE 404"
       ]
@@ -11555,8 +11555,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "PAU-MEE 402",
         "PAU-EEE 413"
@@ -11576,7 +11576,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "PAU-MEE 510"
       ]
@@ -11594,8 +11594,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "CHM 108",
         "MTH 102"
@@ -11614,8 +11614,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "GET 102"
       ]
@@ -11633,8 +11633,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "MTH 103"
       ]
@@ -11652,8 +11652,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "EEE 204",
         "EEE 322"
@@ -11672,8 +11672,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "GET 299",
         "GET 399"
@@ -11692,8 +11692,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "PAU-EEE 312",
         "PAU-EEE 308"
@@ -11712,8 +11712,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "EEE 326",
         "EEE 324"
@@ -11732,8 +11732,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "PAU-EEE 512"
       ]
@@ -11751,8 +11751,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "PAU-EEE 514"
       ]
@@ -11770,8 +11770,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "COS 102"
       ]
@@ -11789,8 +11789,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "PAU-CSC 112"
       ]
@@ -11808,8 +11808,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "COS 102",
         "PAU-CSC 416"
@@ -11828,8 +11828,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "PAU-CSC 112",
         "PAU-CSC 417",
@@ -11850,7 +11850,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "PAU-CSC 114"
       ]
@@ -11868,8 +11868,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "PHY 108",
         "PHY 102"
@@ -11889,7 +11889,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "COS 202"
       ]
@@ -11908,7 +11908,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "IFT 212"
       ]
@@ -11926,8 +11926,8 @@
           "ALL"
         ]
       },
-      "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
       "courseID": [
         "INS204"
       ]
@@ -11946,7 +11946,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "PAU-CSC 214"
       ]
@@ -11965,7 +11965,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "MTH 202"
       ]
@@ -11984,7 +11984,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "PAU-CSC 212"
       ]
@@ -12003,7 +12003,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "ICT 305"
       ]
@@ -12022,7 +12022,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "DTS 304"
       ]
@@ -12041,7 +12041,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "CSC 313",
         "PAU-CSC 411"
@@ -12061,7 +12061,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "CSC 309"
       ]
@@ -12080,7 +12080,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "PAU-CSC 310"
       ]
@@ -12099,7 +12099,7 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "ENT 312"
       ]
@@ -12118,15 +12118,15 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
         "PAU-CSC 413"
       ]
     },
     {
-      "id": "pfine@pau.edu.ng",
-      "name": "pfine@pau.edu.ng",
-      "department": "Finance",
+      "id": "ose@pau.edu.ng",
+      "name": "ose@pau.edu.ng",
+      "department": "Computer Science",
       "status": "Adjunct",
       "avail_days": [
         "ALL"
@@ -12137,11 +12137,50 @@
         ]
       },
       "available_hours": 8,
-      "available_consecutive_hours": 8,
+      "available_consecutive_hours": 6,
       "courseID": [
-        "FIN 210",
-        "FIN 216",
-        "FIN 316"
+        "GST 212",
+        "GST 302"
+      ]
+    },
+    {
+      "id": "ose1@pau.edu.ng",
+      "name": "ose1@pau.edu.ng",
+      "department": "Computer Science",
+      "status": "Adjunct",
+      "avail_days": [
+        "ALL"
+      ],
+      "avail_times": {
+        "All": [
+          "ALL"
+        ]
+      },
+      "available_hours": 8,
+      "available_consecutive_hours": 6,
+      "courseID": [
+        "GST 212",
+        "CSC 401",
+        "ENT 312"
+      ]
+    },
+    {
+      "id": "aogbuchi@pau.edu.ng",
+      "name": "aogbuchi@pau.edu.ng",
+      "department": "Accounting",
+      "status": "",
+      "avail_days": [
+        "ALL"
+      ],
+      "avail_times": [
+        "ALL"
+      ],
+      "available_hours": 4,
+      "available_consecutive_hours": 3,
+      "courseID": [
+        "PAU-ACC 392",
+        "PAU-BUA 392",
+        "CSC 401"
       ]
     },
     {
@@ -12213,9 +12252,9 @@
       "available_consecutive_hours": 3
     },
     {
-      "id": "aogbuchi@pau.edu.ng",
-      "name": "aogbuchi@pau.edu.ng",
-      "department": "Accounting",
+      "id": "pfine@pau.edu.ng",
+      "name": "pfine@pau.edu.ng",
+      "department": "Finance",
       "status": "",
       "avail_days": [
         "ALL"
@@ -12224,9 +12263,9 @@
         "ALL"
       ],
       "courseID": [
-        "PAU-ACC 392",
-        "PAU-BUA 392",
-        "CSC 401"
+        "FIN 210",
+        "FIN 216",
+        "FIN 316"
       ],
       "available_hours": 4,
       "available_consecutive_hours": 3
@@ -12264,43 +12303,6 @@
         "MEE 404",
         "GET 502",
         "PAU-EEE 506"
-      ],
-      "available_hours": 4,
-      "available_consecutive_hours": 3
-    },
-    {
-      "id": "ose1@pau.edu.ng",
-      "name": "ose1@pau.edu.ng",
-      "department": "Computer Science",
-      "status": "",
-      "avail_days": [
-        "ALL"
-      ],
-      "avail_times": [
-        "ALL"
-      ],
-      "courseID": [
-        "GST 212",
-        "CSC 401",
-        "ENT 312"
-      ],
-      "available_hours": 4,
-      "available_consecutive_hours": 3
-    },
-    {
-      "id": "ose@pau.edu.ng",
-      "name": "ose@pau.edu.ng",
-      "department": "Computer Science",
-      "status": "",
-      "avail_days": [
-        "ALL"
-      ],
-      "avail_times": [
-        "ALL"
-      ],
-      "courseID": [
-        "GST 212",
-        "GST 302"
       ],
       "available_hours": 4,
       "available_consecutive_hours": 3

@@ -40,6 +40,8 @@ try:
         analyze_constraint_feasibility,
         build_hybrid_cpsat_config,
         build_hybrid_cpsat_relaxed_config,
+        solve_timetable_staged,
+        build_staged_configs,
         CPSAT_REPORT_HARD_KEYS,
         CPSAT_REPORT_PRIORITY_SOFT_KEYS,
         print_unsatisfied_constraint_report,
@@ -52,6 +54,8 @@ except Exception:
     analyze_constraint_feasibility = None
     build_hybrid_cpsat_config = None
     build_hybrid_cpsat_relaxed_config = None
+    solve_timetable_staged = None
+    build_staged_configs = None
     CPSAT_REPORT_HARD_KEYS = ()
     CPSAT_REPORT_PRIORITY_SOFT_KEYS = ()
     print_unsatisfied_constraint_report = None
@@ -480,8 +484,14 @@ class TimetableProcessor:
                     seed = None
 
                 if seed is None:
-                    seed = secrets.randbits(64)
-                    seed_msg = "random"
+                    # Deterministic by default so localhost and the hosted Space behave the same.
+                    # Pass config.seed (or config.random_seed=true) to vary results on purpose.
+                    if isinstance(self.config, dict) and self.config.get('random_seed'):
+                        seed = secrets.randbits(64)
+                        seed_msg = "random"
+                    else:
+                        seed = 20260101
+                        seed_msg = "default-fixed"
                 else:
                     seed_msg = "user"
 
@@ -1268,6 +1278,7 @@ class TimetableProcessor:
         # If hybrid/CP-SAT mode is enabled, ensure the final solution is hard-feasible.
         # (DE seeding is only a hint; CP-SAT should do the final repair.)
         feasibility_diag = None
+        cpsat_degraded = False
         try:
             solver_mode = 'de'
             cpsat_time_limit = 300.0
@@ -1283,95 +1294,46 @@ class TimetableProcessor:
 
             use_cpsat_repair = (solver_mode in {'hybrid', 'cpsat', 'cp-sat', 'cpsat_repair'})
             if use_cpsat_repair and repair_timetable_with_cpsat is not None and best_solution is not None:
-                print(f"[{job_id}] Running CP-SAT repair (mode={solver_mode}, limit={cpsat_time_limit}s)...")
+                print(f"[{job_id}] Running staged CP-SAT (mode={solver_mode}, total budget={cpsat_time_limit}s)...")
                 try:
-                    cfg = (
-                        build_hybrid_cpsat_config(time_limit_seconds=cpsat_time_limit)
-                        if build_hybrid_cpsat_config is not None
-                        else CpSatRepairConfig(time_limit_seconds=cpsat_time_limit)
+                    # Workers: default 2 (matches HF "CPU basic"); override with config.cpsat_workers.
+                    cpsat_workers = 2
+                    if isinstance(self.config, dict):
+                        cpsat_workers = int(self.config.get('cpsat_workers', cpsat_workers) or cpsat_workers)
+                    cpsat_seed = int(locals().get('seed', 20260101)) % (2 ** 31)
+
+                    best_solution, cpsat_report = solve_timetable_staged(
+                        input_data,
+                        best_solution,
+                        total_budget_seconds=cpsat_time_limit,
+                        num_workers=cpsat_workers,
+                        random_seed=cpsat_seed,
+                        log=lambda m: print(f"[{job_id}] {m}"),
                     )
-
-                    # Fast hard-feasible pass to reduce runtime.
+                    print(f"[{job_id}] CP-SAT staged report: {cpsat_report}")
+                except CpSatInfeasibleError as e:
+                    # Stage 1 could not find ANY hard-feasible timetable in its budget.
+                    # Do NOT hide this: the timetable below is only the raw DE seed.
+                    print(f"[{job_id}] CP-SAT FAILED - returning unrepaired DE seed: {e}")
+                    cpsat_degraded = True
                     try:
-                        hard_cfg = replace(
-                            cfg,
-                            time_limit_seconds=hard_time_limit,
-                            optimize_soft_terms=False,
-                            stop_after_first_solution=True,
+                        _add_impossible(
+                            'cpsat_degraded',
+                            'CP-SAT could not find a feasible timetable within its time budget on this server; '
+                            'the result shown is the unrepaired starting timetable and has many violations. '
+                            'Increase cpsat_time_limit_seconds or use more CPU and run again.',
                         )
-                        print(f"[{job_id}] CP-SAT hard-feasible pass (limit={hard_time_limit}s)...")
-                        best_solution = repair_timetable_with_cpsat(
-                            input_data,
-                            seed_chromosome=best_solution,
-                            config=hard_cfg,
-                        )
-                        print(f"[{job_id}] CP-SAT hard-feasible pass completed.")
-
-                        if soft_optimize:
-                            print(f"[{job_id}] CP-SAT soft optimization pass (limit={soft_time_limit}s)...")
-                            soft_cfg = replace(cfg, time_limit_seconds=soft_time_limit, stop_after_first_solution=False)
-                            best_solution = repair_timetable_with_cpsat(
-                                input_data,
-                                seed_chromosome=best_solution,
-                                config=soft_cfg,
-                            )
-                            print(f"[{job_id}] CP-SAT soft optimization completed.")
-                        else:
-                            print(f"[{job_id}] Soft optimization disabled. Keeping hard-feasible solution.")
-                        cfg = None
-                    except CpSatInfeasibleError as e:
-                        print(f"[{job_id}] CP-SAT hard-feasible pass failed: {e}")
-
-                    if cfg is not None:
+                    except Exception:
+                        pass
+                    if analyze_constraint_feasibility is not None:
                         try:
-                            best_solution = repair_timetable_with_cpsat(
-                                input_data,
-                                seed_chromosome=best_solution,
-                                config=cfg,
-                            )
-                            print(f"[{job_id}] CP-SAT optimization completed.")
-                        except CpSatInfeasibleError as e:
-                            print(f"[{job_id}] CP-SAT repair failed: {e}")
-
-                            if analyze_constraint_feasibility is not None:
-                                try:
-                                    feasibility_diag = analyze_constraint_feasibility(
-                                        input_data, best_solution, cfg
-                                    )
-                                    infeasible = [k for k, v in feasibility_diag.items() if not v]
-                                    if infeasible:
-                                        _add_impossible(
-                                            'cpsat_infeasible',
-                                            'CP-SAT could not satisfy these rules together: '
-                                            + ', '.join(infeasible),
-                                            meta={'infeasible_tests': infeasible},
-                                        )
-                                        for name in infeasible:
-                                            _add_impossible(
-                                                name,
-                                                f"CP-SAT infeasibility test failed for: {name}",
-                                            )
-                                except Exception as anal_e:
-                                    print(f"[{job_id}] Feasibility analysis failed: {anal_e}")
-
-                        print(f"[{job_id}] Attempting CP-SAT fallback (priority soft relaxed)...")
-                        fallback_cfg = (
-                            build_hybrid_cpsat_relaxed_config(time_limit_seconds=cpsat_time_limit)
-                            if build_hybrid_cpsat_relaxed_config is not None
-                            else cfg
-                        )
-                        try:
-                            best_solution = repair_timetable_with_cpsat(
-                                input_data,
-                                seed_chromosome=best_solution,
-                                config=fallback_cfg,
-                            )
-                            print(f"[{job_id}] CP-SAT fallback completed.")
-                        except CpSatInfeasibleError as fallback_e:
-                            print(f"[{job_id}] CP-SAT fallback failed: {fallback_e}")
-                            print(f"[{job_id}] Continuing with DE seed.")
+                            _cfg1, _ = build_staged_configs(total_budget_seconds=cpsat_time_limit, num_workers=cpsat_workers)
+                            feasibility_diag = analyze_constraint_feasibility(input_data, best_solution, _cfg1)
+                        except Exception as anal_e:
+                            print(f"[{job_id}] Feasibility analysis failed: {anal_e}")
                 except Exception as e:
                     print(f"[{job_id}] CP-SAT setup failed: {e}")
+                    cpsat_degraded = True
         except Exception as repair_err:
             print(f"[{job_id}] Warning: CP-SAT module encountered an outer error: {repair_err}")
 
