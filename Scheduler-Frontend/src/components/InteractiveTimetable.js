@@ -1,7 +1,8 @@
 import React, { useEffect, useCallback, useMemo, useRef, useState } from 'react';
 import './InteractiveTimetable.css';
 import RoomModal from './RoomModal';
-import ConstraintModal from './ConstraintModal';
+import ConstraintModal, { CONSTRAINT_MAPPING, IGNORABLE_CONSTRAINTS } from './ConstraintModal';
+import { countVisibleViolationCategories } from '../utils/violationCount';
 import MissingClassesModal from './MissingClassesModal';
 import DownloadModal from './DownloadModal';
 import TimetableHelpModal from './TimetableHelpModal';
@@ -498,16 +499,37 @@ const InteractiveTimetable = ({ timetablesData, uploadId, onSave }) => {
     setConflicts(newConflicts);
   }, [timetables, currentGroupIdx]);
 
+  // Categories the user chose to ignore (kept per timetable in this browser, so a refresh does not lose them).
+  const ignoreStorageKey = `ignoredConstraints:${uploadId || 'current'}`;
+  const [ignoredConstraints, setIgnoredConstraints] = useState([]);
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(ignoreStorageKey);
+      const saved = raw ? JSON.parse(raw) : [];
+      setIgnoredConstraints(Array.isArray(saved) ? saved.filter(k => IGNORABLE_CONSTRAINTS.includes(k)) : []);
+    } catch (e) {
+      setIgnoredConstraints([]);
+    }
+  }, [ignoreStorageKey]);
+
+  const handleToggleIgnore = useCallback((internalName) => {
+    if (!IGNORABLE_CONSTRAINTS.includes(internalName)) return;
+    setIgnoredConstraints((prev) => {
+      const next = prev.includes(internalName) ? prev.filter(k => k !== internalName) : [...prev, internalName];
+      try { window.localStorage.setItem(ignoreStorageKey, JSON.stringify(next)); } catch (e) { /* ignore storage errors */ }
+      return next;
+    });
+  }, [ignoreStorageKey]);
+
   const totalViolationCount = useMemo(() => {
-    // Return count of categories with at least one violation (Dashboard style), not total violations
-    const d = constraintDetails || {};
-    return Object.keys(d).filter(k => 
-      k !== 'total' && 
-      k !== 'constraint_violation_details' && 
-      Array.isArray(d[k]) && 
-      d[k].length > 0
-    ).length;
-  }, [constraintDetails]);
+    // Categories with at least one violation that the dropdown lists, minus any the user ignored,
+    // so the badge and the dropdown can never disagree.
+    return countVisibleViolationCategories(
+      constraintDetails,
+      new Set(Object.values(CONSTRAINT_MAPPING)),
+      ignoredConstraints
+    );
+  }, [constraintDetails, ignoredConstraints]);
 
 
   // Recompute local conflicts only (backend provides full constraint violations)
@@ -817,6 +839,8 @@ const InteractiveTimetable = ({ timetablesData, uploadId, onSave }) => {
           isOpen={errorModalOpen}
           onClose={() => setErrorModalOpen(false)}
           constraintDetails={constraintDetails}
+          ignoredConstraints={ignoredConstraints}
+          onToggleIgnore={handleToggleIgnore}
           timetables={timetables}
           onNavigate={(groupIdx, row, col) => {
             handleNavigate(groupIdx, row, col);
@@ -962,6 +986,7 @@ const InteractiveTimetable = ({ timetablesData, uploadId, onSave }) => {
           timetables={timetables}
           currentRow={selectedCell?.row}
           currentCol={selectedCell?.col}
+          currentGroupIdx={currentGroupIdx}
           isManual={selectedCell && manualCells.includes(`${currentGroupIdx}-${selectedCell.row}-${selectedCell.col}`)}
           mode={pendingSchedule ? 'schedule' : 'edit'}
           courseName={pendingSchedule ? pendingSchedule.course : (selectedCell ? parseCell(timetables[currentGroupIdx]?.timetable[selectedCell.row][selectedCell.col]).course : null)}

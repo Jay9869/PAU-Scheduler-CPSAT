@@ -170,6 +170,7 @@ TITLES = {
     "COURSE_ROOM_TYPE": "Course needs a room type that does not exist",
     "COURSE_ONE_CREDIT": "One-credit courses are scheduled as 3 hours",
     "LECT_DUPLICATE": "Lecturer listed more than once",
+    "LECT_BLANK_EMAIL": "Lecturer row has no email address",
     "LECT_EMAIL_FORMAT": "Lecturer email has 'mailto:' or extra spaces",
     "LECT_NOT_EMAIL": "Lecturer entry is not an email address",
     "LECT_ODD_DOMAIN": "Lecturer email has an unusual domain (possible typo)",
@@ -252,21 +253,21 @@ def _check_lecturers(out, ctx, L, **_):
         status = _s(r[sc]) if sc else ""
         if sc and not status:
             out.add("warning", "LECT_NO_STATUS", "Lecturers", row,
-                    f"{raw}: Status is blank (expected Full-Time or Adjunct).", "Fill in the Status column.")
+                    f"'{raw}': Status is blank (expected Full-Time or Adjunct).", "Fill in the Status column.")
         elif status and _norm(status) not in ("full-time", "full time", "adjunct", "part-time", "part time"):
             out.add("warning", "LECT_STATUS", "Lecturers", row,
-                    f"{raw}: unrecognised Status '{status}'.", "Use Full-Time or Adjunct.")
+                    f"'{raw}': unrecognised Status '{status}'.", "Use Full-Time or Adjunct.")
 
         if dc:
             for tok in [t for t in re.split(r"[ ,;]+", _s(r[dc])) if t]:
                 if tok.lower() != "all" and tok.lower().rstrip(".") not in DAY_NAMES:
                     out.add("warning", "LECT_DAY", "Lecturers", row,
-                            f"{raw}: unrecognised day '{tok}' in Available Days.", "Use ALL or day names such as Mon, Tue.")
+                            f"'{raw}': unrecognised day '{tok}' in Available Days.", "Use ALL or day names such as Mon, Tue.")
         if tc:
             for tok in [t for t in re.split(r"[ ,;]+", _s(r[tc])) if t]:
                 if tok.lower() != "all" and not re.match(r"^\d{1,2}(:\d{2})?(-\d{1,2}(:\d{2})?)?$", tok):
                     out.add("warning", "LECT_TIME", "Lecturers", row,
-                            f"{raw}: Available Times value '{tok}' is not understood and will be ignored.",
+                            f"'{raw}': Available Times value '{tok}' is not understood and will be ignored.",
                             "Use ALL or a range such as 9:00-14:00.")
 
         hours = cons = None
@@ -279,11 +280,11 @@ def _check_lecturers(out, ctx, L, **_):
             n = _int(v)
             if n is None:
                 out.add("warning", "LECT_LIMIT_NUM", "Lecturers", row,
-                        f"{raw}: {label} '{v}' is not a whole number.", "Use a number from 2 to 8.")
+                        f"'{raw}': {label} '{v}' is not a whole number.", "Use a number from 2 to 8.")
             else:
                 if not 2 <= n <= 8:
                     out.add("warning", "LECT_LIMIT_RANGE", "Lecturers", row,
-                            f"{raw}: {label} = {n} is outside 2-8 and will be changed to {max(2, min(8, n))}.",
+                            f"'{raw}': {label} = {n} is outside 2-8 and will be changed to {max(2, min(8, n))}.",
                             "Use a number from 2 to 8.")
                 if label == "Available Hours":
                     hours = max(2, min(8, n))
@@ -291,7 +292,7 @@ def _check_lecturers(out, ctx, L, **_):
                     cons = max(2, min(8, n))
         if hours and cons and cons > hours:
             out.add("warning", "LECT_CONSEC_GT_HOURS", "Lecturers", row,
-                    f"{raw}: consecutive-hours limit ({cons}) is larger than daily hours ({hours}).",
+                    f"'{raw}': consecutive-hours limit ({cons}) is larger than daily hours ({hours}).",
                     "Consecutive hours should not exceed Available Hours.")
 
         lect[_clean_id(raw)].update(
@@ -429,7 +430,7 @@ def _check_courses(out, ctx, C, **_):
             out.add("warning", "COURSE_NO_CODE", "Courses", row, "Row has data but no Course Code; it is ignored.")
             continue
         code = _norm(code_raw)
-        label = f"{code_raw.strip()} (row {row})"
+        label = f"'{code_raw.strip()}'"
 
         odd = [c for c in code_raw if c in ODD_CHARS]
         if odd or code_raw != code_raw.strip():
@@ -467,7 +468,7 @@ def _check_courses(out, ctx, C, **_):
         else:
             if len(lecs) > 1:
                 out.add("warning", "COURSE_MULTI_LECTURER", "Courses", row,
-                        f"{label}: lists {len(lecs)} lecturers ({raw_lec}). Only the first ({lecs[0]}) is scheduled; "
+                        f"{label}: lists {len(lecs)} lecturers '{raw_lec}'. Only the first '{lecs[0]}' is scheduled; "
                         "the others are never checked for clashes or workload.",
                         "Assign one lecturer per course row (or one row per lecturer).")
             for l in lecs:

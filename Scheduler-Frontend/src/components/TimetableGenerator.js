@@ -6,6 +6,19 @@ import InstructionsModal from './InstructionsModal';
 import { uploadFile, generateTimetable, downloadTimetable } from '../services/api';
 import './TimetableGenerator.css';
 
+// Bold + highlight every 'quoted value' in a validation message so the cell to fix stands out
+// (the quotes are kept on purpose: they reveal stray spaces or odd characters inside the value).
+const highlightData = (text) =>
+  String(text || '').split(/('[^']*')/g).map((part, i) =>
+    /^'[^']*'$/.test(part) ? (
+      <strong key={i} style={{ backgroundColor: '#ffe69c', color: '#3d2e00', padding: '0 4px', borderRadius: '3px' }}>
+        {part}
+      </strong>
+    ) : (
+      <React.Fragment key={i}>{part}</React.Fragment>
+    )
+  );
+
 const TimetableGenerator = () => {
   const [selectedFile, setSelectedFile] = useState(null);
   const [uploadId, setUploadId] = useState(null); // Track upload ID for downloads
@@ -16,6 +29,7 @@ const TimetableGenerator = () => {
   const [showInstructions, setShowInstructions] = useState(false);
   const [error, setError] = useState('');
   const [inputValidation, setInputValidation] = useState(null); // warnings found in the uploaded template
+  const [solverWarning, setSolverWarning] = useState(null); // {level, message} when the optimiser fell back or failed
 
   const [generations, setGenerations] = useState('');
 
@@ -40,6 +54,7 @@ const TimetableGenerator = () => {
     setGeneratedData([]);
     setError('');
     setInputValidation(null);
+    setSolverWarning(null);
     setGenerations('');
   };
 
@@ -90,6 +105,15 @@ const TimetableGenerator = () => {
     if (!Array.isArray(timetables)) {
       console.warn('Timetables is not an array, converting:', timetables);
       timetables = timetables ? [timetables] : [];
+    }
+
+    const solverReport = timetableData && timetableData.solver_report;
+    if (solverReport && solverReport.degraded) {
+      setSolverWarning({ level: 'error', message: solverReport.message || 'The optimiser could not finish, so this timetable has many violations.' });
+    } else if (solverReport && solverReport.late_relaxed && solverReport.message) {
+      setSolverWarning({ level: 'warning', message: solverReport.message });
+    } else {
+      setSolverWarning(null);
     }
 
     setProgress(100);
@@ -262,6 +286,20 @@ const TimetableGenerator = () => {
           </>
         )}
 
+        {solverWarning && (
+          <div className="solver-warning" style={{
+            color: solverWarning.level === 'error' ? '#842029' : '#664d03',
+            backgroundColor: solverWarning.level === 'error' ? '#f8d7da' : '#fff3cd',
+            border: solverWarning.level === 'error' ? '1px solid #f5c2c7' : '1px solid #ffecb5',
+            borderRadius: '4px',
+            padding: '12px',
+            marginTop: '16px',
+            fontSize: '14px'
+          }}>
+            <strong>{solverWarning.level === 'error' ? 'This timetable was NOT optimised.' : 'Fallback timetable.'}</strong> {solverWarning.message}
+          </div>
+        )}
+
         {inputValidation && inputValidation.grouped && inputValidation.grouped.some((g) => g.severity !== 'info') && (
           <div className="input-warnings" style={{
             color: '#664d03',
@@ -283,9 +321,12 @@ const TimetableGenerator = () => {
                 </summary>
                 <ul style={{ margin: '6px 0 0 18px' }}>
                   {g.items.slice(0, 15).map((it, idx) => (
-                    <li key={idx}>
-                      {it.sheet ? `[${it.sheet}${it.row ? ' row ' + it.row : ''}] ` : ''}{it.message}
-                      {it.fix ? <em> {'\u2192'} {it.fix}</em> : null}
+                    <li key={idx} style={{ marginBottom: '4px' }}>
+                      {it.sheet ? (
+                        <strong style={{ color: '#3d2e00' }}>{`[${it.sheet}${it.row ? ' row ' + it.row : ''}]`}</strong>
+                      ) : null}{' '}
+                      {highlightData(it.message)}
+                      {it.fix ? <em> {'\u2192'} {highlightData(it.fix)}</em> : null}
                     </li>
                   ))}
                   {g.items.length > 15 && <li>... and {g.items.length - 15} more</li>}

@@ -8,6 +8,7 @@ the scheduler's own constraint checker cannot hide a problem from it.
 
 Usage:
     python verify_timetable.py INPUT.xlsx fresh_timetable_data.json [--report report.txt]
+    python verify_timetable.py last_input_data.json fresh_timetable_data.json     (the scheduler's own parsed copy of the input)
 """
 import argparse
 import json
@@ -83,6 +84,49 @@ def load_input(path):
     return lecturers, rooms, groups, expected, course_info, dup_rows, wb
 
 
+def load_input_json(path):
+    """Same data as load_input(), but read from the scheduler's own parsed copy (last_input_data.json).
+    This is exactly what the scheduler solved, so it is the right reference if the Excel file changed afterwards.
+    (That file keeps only the first lecturer of each course, so co-lecturer checks need the Excel file.)"""
+    d = json.load(open(path, encoding="utf-8"))
+    lecturers = {}
+    for f in d.get("faculties", []):
+        email = str(f.get("id", "")).strip().lower()
+        if not email:
+            continue
+        lecturers[email] = dict(status=f.get("status"), days=f.get("avail_days"), times=f.get("avail_times"),
+                                max_hours=max(2, min(8, int(f.get("available_hours") or 4))),
+                                max_consec=max(2, min(8, int(f.get("available_consecutive_hours") or 3))))
+    rooms = {}
+    for r in d.get("rooms", []):
+        rooms[str(r.get("name") or r.get("Id")).strip()] = dict(building=r.get("building"),
+                                                                capacity=int(r.get("capacity") or 0),
+                                                                type=r.get("room_type"))
+    credits_by_code = defaultdict(set)
+    type_by_code = {}
+    for c in d.get("courses", []):
+        code = norm(c.get("code"))
+        credits_by_code[code].add(int(c.get("credits") or 0))
+        type_by_code[code] = c.get("required_room_type")
+    groups, expected, course_info, dup_rows = {}, defaultdict(int), {}, Counter()
+    for g in d.get("student_groups", []):
+        gid = str(g.get("id")).strip()
+        groups[gid] = dict(name=g.get("name"), size=int(g.get("no_students") or 0), building=g.get("building"))
+        ids, teachers, hours = g.get("courseIDs", []), g.get("teacherIDS", []), g.get("hours_required", [])
+        for i, cid in enumerate(ids):
+            code = norm(cid)
+            hrs = int(hours[i]) if i < len(hours) else 0
+            cr = next(iter(credits_by_code[code])) if len(credits_by_code[code]) == 1 else hrs
+            hrs = hours_for(cr) if cr else hrs     # the scheduler gives 1-credit courses 3 hours
+            lect = str(teachers[i]).strip().lower() if i < len(teachers) else ""
+            key = (gid, code)
+            dup_rows[key] += 1
+            expected[key] += hrs
+            course_info[key] = dict(name=code, credits=cr, room_type=type_by_code.get(code), lecturer=lect,
+                                    all_lecturers=[lect] if lect else [])
+    return lecturers, rooms, groups, expected, course_info, dup_rows, None
+
+
 def longest_run(hours):
     hs = sorted(set(hours))
     best = cur = 0
@@ -103,8 +147,13 @@ def main():
                     help="what-if: treat two lecturer ids as the same person, e.g. pose1@pau.edu.ng=ose1@pau.edu.ng")
     a = ap.parse_args()
 
-    lecturers, rooms, groups, expected, course_info, dup_rows, wb = load_input(a.xlsx)
+    if a.xlsx.lower().endswith('.json'):
+        lecturers, rooms, groups, expected, course_info, dup_rows, wb = load_input_json(a.xlsx)
+    else:
+        lecturers, rooms, groups, expected, course_info, dup_rows, wb = load_input(a.xlsx)
     data = json.load(open(a.json, encoding="utf-8"))
+    if isinstance(data, dict):              # timetable_data.json (the saved, hand-edited version) wraps the list
+        data = data.get("timetables") or data.get("timetables_raw") or data.get("data") or []
 
     problems = defaultdict(list)     # hard problems
     notes = defaultdict(list)        # informational / soft
@@ -123,7 +172,7 @@ def main():
             continue
         for h, row in enumerate(grid):
             for d, cell in enumerate(row[1:]):
-                if not cell:
+                if not cell or str(cell).strip().upper() == "FREE":
                     continue
                 if cell == "BREAK":
                     if not (h == BREAK_ROW and d in BREAK_DAYS):
@@ -230,7 +279,8 @@ def main():
                     problems["SST 3-credit course not one 3h block"].append(f"{g} / {code}: {slots}")
             else:
                 if max(days_used.values()) == 3:
-                    problems["TYD 3-credit course has all 3h on one day"].append(f"{g} / {code}: {slots}")
+                    # a preference, not a rule: a 2+1 split across days is preferred but one block is allowed
+                    notes["Preference not met: TYD 3-credit course scheduled as one same-day block"].append(f"{g} / {code}: {slots}")
                 has_pair = any(slots[i][0] == slots[i + 1][0] and slots[i + 1][1] - slots[i][1] == 1
                                for i in range(2))
                 if not has_pair:

@@ -685,7 +685,7 @@ class TimetableProcessor:
                         continue
 
                     # If lecturer teaches any 3-credit course but is available on <2 days,
-                    # the required 2+1 split across different days is impossible.
+                    # the preferred 2+1 split across different days cannot be honoured.
                     try:
                         if fid in teaches_three_credit:
                             avail_days = set()
@@ -1279,6 +1279,7 @@ class TimetableProcessor:
         # (DE seeding is only a hint; CP-SAT should do the final repair.)
         feasibility_diag = None
         cpsat_degraded = False
+        cpsat_report = None
         try:
             solver_mode = 'de'
             cpsat_time_limit = 300.0
@@ -1296,8 +1297,9 @@ class TimetableProcessor:
             if use_cpsat_repair and repair_timetable_with_cpsat is not None and best_solution is not None:
                 print(f"[{job_id}] Running staged CP-SAT (mode={solver_mode}, total budget={cpsat_time_limit}s)...")
                 try:
-                    # Workers: default 2 (matches HF "CPU basic"); override with config.cpsat_workers.
-                    cpsat_workers = 2
+                    # Workers: use up to 8 of this machine's cores (more workers = a more diverse search);
+                    # override with config.cpsat_workers.
+                    cpsat_workers = max(2, min(8, os.cpu_count() or 2))
                     if isinstance(self.config, dict):
                         cpsat_workers = int(self.config.get('cpsat_workers', cpsat_workers) or cpsat_workers)
                     cpsat_seed = int(locals().get('seed', 20260101)) % (2 ** 31)
@@ -1478,7 +1480,7 @@ class TimetableProcessor:
                 'Course Spread': 'Spread Events Violations',
                 'Same Course in Multiple Rooms on Same Day': 'Same Course in Multiple Rooms on Same Day',
                 'Room Capacity/Type Conflicts': 'Room Capacity/Type Conflicts',
-                'Three Unit Split (TYD)': 'Three Unit Split Violations',
+                'Three Unit Split (TYD)': 'Preferences Not Met',
             }
             penalty_key_map = {
                 'Lecturer Workload Violations': 'lecturer_workload_constraints',
@@ -1616,6 +1618,19 @@ class TimetableProcessor:
             # (locations, groups, courses, etc.).
             "constraint_violation_details": make_json_serializable(detailed_violations) if detailed_violations else {},
             "impossible_constraints": make_json_serializable(impossible_constraints) if isinstance(impossible_constraints, list) else [],
+            # Tells the UI whether the CP-SAT optimiser actually delivered (see the red banner in TimetableGenerator).
+            "solver_report": {
+                "degraded": bool(cpsat_degraded),
+                "message": ("The CP-SAT optimiser could not produce a timetable within its time limit on this server, so the result "
+                            "is the unrepaired starting timetable. Increase the time limit (REACT_APP_CPSAT_TIME_LIMIT) or use more "
+                            "CPU, then generate again.") if cpsat_degraded else (
+                           "The strict solve ran out of time, so a fallback was used: this timetable has no clashes or room problems "
+                           "but may contain classes in the last hour (17:30) and more soft violations than usual. "
+                           "Increase the time limit (REACT_APP_CPSAT_TIME_LIMIT) and generate again for a better result."
+                           ) if bool((cpsat_report or {}).get("late_relaxed")) else "",
+                "late_relaxed": bool((cpsat_report or {}).get("late_relaxed")),
+                "details": make_json_serializable(cpsat_report) if cpsat_report else None,
+            },
             "unsatisfied_constraints": make_json_serializable(unsatisfied_constraints) if isinstance(unsatisfied_constraints, list) else [],
             "performance_metrics": {
                 "population_size": pop_size,
@@ -2320,9 +2335,16 @@ def export_timetable():
 def download_template():
     """Download the Excel template file for timetable input"""
     try:
-        template_path = os.path.join(os.path.dirname(__file__), 'data', 'NEWLY updated Timetable_Input_Template.xlsx')
-        
-        if not os.path.exists(template_path):
+        data_dir = os.path.join(os.path.dirname(__file__), 'data')
+        # First existing file wins (newest template first).
+        candidates = [
+            os.path.join(data_dir, 'Timetable_Input_Template.xlsx'),
+            os.path.join(data_dir, 'NEWLY updated Timetable_Input_Template.xlsx'),
+            os.path.join(data_dir, 'old_timetable', 'NEWLY updated Timetable_Input_Template.xlsx'),
+        ]
+        template_path = next((c for c in candidates if os.path.exists(c)), None)
+
+        if template_path is None:
             return jsonify({'error': 'Template file not found'}), 404
         
         return send_file(
@@ -2478,7 +2500,18 @@ def get_constraint_violations(upload_id):
             
         with open(violations_path, 'r', encoding='utf-8') as f:
             violations_data = json.load(f)
-        
+
+        # Preferences (e.g. a TYD 3-unit course scheduled as one block) are NOT violations.
+        # Move them out of the category list so no client can count them in the "View Violations" badge.
+        if isinstance(violations_data, dict):
+            prefs = {}
+            for key in ('Preferences Not Met', 'Three Unit Split Violations'):
+                items = violations_data.pop(key, None)
+                if items:
+                    prefs['TYD 3-unit course as one same-day block (2+1 split preferred)'] = items
+            if prefs:
+                violations_data['preferences'] = prefs
+
         return jsonify({'violations': violations_data}), 200
     except Exception as exc:
         print(f"Error loading constraint violations: {exc}")
@@ -2566,158 +2599,11 @@ def save_timetable_changes():
             if input_data is None:
                 raise RuntimeError("input_data unavailable; cannot run engine constraint recompute")
 
-            rooms = getattr(input_data, 'rooms', []) or []
-            hours_per_day = int(getattr(input_data, 'hours', 9) or 9)
-            days_per_week = int(getattr(input_data, 'days', 5) or 5)
-            timeslots_count = hours_per_day * days_per_week
-
-            def _norm_key(value: str) -> str:
-                try:
-                    return ' '.join(str(value or '').strip().split()).lower()
-                except Exception:
-                    return ''
-
-            # room name/id -> room_idx (normalized)
-            room_index = {}
-            for idx, r in enumerate(rooms):
-                name = str(getattr(r, 'name', '') or '').strip()
-                rid = str(getattr(r, 'id', '') or getattr(r, 'Id', '') or '').strip()
-                if name:
-                    room_index[_norm_key(name)] = idx
-                if rid:
-                    room_index[_norm_key(rid)] = idx
-
-            cons = Constraints(input_data)
-
-            # Map lecturer display names back to faculty IDs (emails) for constraint engine.
-            name_to_faculty_id = {}
-            try:
-                for fac in getattr(input_data, 'faculties', []) or []:
-                    fid = str(getattr(fac, 'faculty_id', '') or getattr(fac, 'id', '') or '').strip()
-                    nm = str(getattr(fac, 'name', '') or '').strip()
-                    if fid and nm and nm.lower() not in name_to_faculty_id:
-                        name_to_faculty_id[nm.lower()] = fid
-            except Exception:
-                name_to_faculty_id = {}
-
-            # course lookup helpers
-            course_by_code = {}
-            course_by_name = {}
-            for c in getattr(input_data, 'courses', []) or []:
-                code = str(getattr(c, 'code', '') or '').strip()
-                name = str(getattr(c, 'name', '') or '').strip()
-                if code:
-                    course_by_code[_norm_key(code)] = code
-                if name:
-                    course_by_name[_norm_key(name)] = code or name
-
-            def _resolve_course_code(raw: str) -> str:
-                if not raw:
-                    return ''
-                s = str(raw).strip()
-                # Remove labels like "Course:" if present
-                if ':' in s and s.lower().startswith('course'):
-                    s = s.split(':', 1)[1].strip()
-                key = _norm_key(s)
-                if key in course_by_code:
-                    return course_by_code[key]
-                if key in course_by_name:
-                    return course_by_name[key]
-                return s
-
-            # pool[(group_id, course_code)] = [event_id, event_id, ...]
-            pool = defaultdict(list)
-            for event_id, event in (cons.events_map or {}).items():
-                try:
-                    gid = str(getattr(event.student_group, 'id', '') or '').strip()
-                    course_code = str(getattr(event, 'course_id', '') or '').strip()
-                    if gid and course_code:
-                        pool[(gid, course_code)].append(int(event_id))
-                except Exception:
-                    continue
-            for k in list(pool.keys()):
-                pool[k] = sorted(pool[k])
-
-            chromosome = np.empty((len(rooms), timeslots_count), dtype=object)
-            chromosome[:] = None
-
-            # group name -> group_id (from input_data)
-            group_name_to_id = {}
-            for g in getattr(input_data, 'student_groups', []) or []:
-                gname = str(getattr(g, 'name', '') or '').strip()
-                gid = str(getattr(g, 'id', '') or '').strip()
-                if gname and gid:
-                    group_name_to_id[gname] = gid
-
-            for entry in timetables or []:
-                sg_obj = entry.get('student_group') or {}
-                if isinstance(sg_obj, dict):
-                    group_id = str(sg_obj.get('id') or '').strip()
-                    group_name = str(sg_obj.get('name') or '').strip()
-                else:
-                    group_id = str(getattr(sg_obj, 'id', '') or '').strip()
-                    group_name = str(getattr(sg_obj, 'name', '') or sg_obj or '').strip()
-
-                if not group_id and group_name:
-                    group_id = group_name_to_id.get(group_name, '')
-                if not group_id:
-                    continue
-
-                rows = entry.get('timetable') or []
-                for h_idx, row in enumerate(rows):
-                    if not isinstance(row, list) or len(row) < 2:
-                        continue
-                    if h_idx >= hours_per_day:
-                        continue
-                    for d_idx in range(min(days_per_week, max(0, len(row) - 1))):
-                        cell = row[d_idx + 1]
-                        course_code, room_name, lecturer_id = _parse_cell(cell)
-                        if not course_code:
-                            continue
-                        course_code = _resolve_course_code(course_code)
-                        room_name = str(room_name or '').strip()
-                        lecturer_id = str(lecturer_id or '').strip()
-
-                        room_idx = room_index.get(_norm_key(room_name))
-                        if room_idx is None:
-                            # If room name not found, fall back to any room index to avoid
-                            # false missing-class counts after manual swaps.
-                            room_idx = 0 if rooms else None
-                        if room_idx is None:
-                            continue
-
-                        timeslot_idx = (d_idx * hours_per_day) + h_idx
-                        if timeslot_idx < 0 or timeslot_idx >= timeslots_count:
-                            continue
-
-                        key = (group_id, course_code)
-                        if not pool.get(key):
-                            # Try fallback by matching course name if code mismatch
-                            alt_code = _resolve_course_code(course_code)
-                            key = (group_id, alt_code)
-                        if not pool.get(key):
-                            continue
-
-                        event_id = pool[key].pop(0)
-
-                        # Apply per-cell lecturer overrides so lecturer-based violations
-                        # reflect the current edited timetable, not the original defaults.
-                        if lecturer_id and lecturer_id.lower() != 'unknown':
-                            try:
-                                resolved_faculty_id = lecturer_id
-                                # If the UI stores lecturer display name, resolve to faculty ID.
-                                if '@' not in resolved_faculty_id:
-                                    resolved_faculty_id = name_to_faculty_id.get(resolved_faculty_id.lower(), resolved_faculty_id)
-
-                                ev = cons.events_map.get(event_id)
-                                if ev is not None:
-                                    ev.faculty_id = resolved_faculty_id
-                            except Exception:
-                                pass
-                        if chromosome[room_idx, timeslot_idx] is None:
-                            chromosome[room_idx, timeslot_idx] = event_id
-
-            updated_violations = cons.get_detailed_constraint_violations(chromosome) or {}
+            # Rebuild every class from the edited timetables and re-check them.
+            # (timetable_recompute keeps double-booked classes instead of dropping them, so a room that is
+            # already in use is reported as such rather than as a "missing class".)
+            from timetable_recompute import recompute_constraint_violations
+            updated_violations = recompute_constraint_violations(input_data, timetables) or {}
             violations_path = os.path.join(data_dir, 'constraint_violations.json')
             with open(violations_path, 'w', encoding='utf-8') as vf:
                 json.dump(make_json_serializable(updated_violations), vf, ensure_ascii=False, indent=2)

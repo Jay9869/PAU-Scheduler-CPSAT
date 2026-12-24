@@ -1,11 +1,42 @@
-# Virtual environment
-.venv/
+# ---------------------------------------------------------------------------
+# Scheduler-Backend/.gitignore
+# Paths are relative to Scheduler-Backend/, which is also the root of the Hugging Face Space,
+# so the same file works for both repositories.
+# ---------------------------------------------------------------------------
 
-# Python bytecode / cache
+# Virtual environments / caches
+.venv/
+venv/
 __pycache__/
 **/__pycache__/
 *.py[cod]
 *$py.class
+.pytest_cache/
 
-# Output Timetables
-/PAU-Timetable-Scheduler/output_data/Hybrid-Timetables
+# Secrets / local config
+.env
+
+# --- Files the app generates every time it runs (safe to ignore; recreated automatically) ---
+# Every uploaded Excel file and its parsed copy (one new set per upload)
+/data/uploads/
+# Background job state (one file per generation)
+/data/jobs/
+# Latest generated / edited timetable and its violation report
+/data/fresh_timetable_data.json
+/data/timetable_data.json
+/data/constraint_violations.json
+# Parsed copy of the most recent upload
+/data/last_input_data.json
+# Developer scratch output
+/data/timetable_data_backup.json
+/data/verify_constraint_violations.json
+/data/smoke_test_breakdown.json
+/temp_session_*.json
+
+# Excel / PDF exports written by the export endpoints and the smoke test
+/output_data/Hybrid-Timetables/
+
+# NOT ignored on purpose (the app reads these):
+#   data/Timetable_Input_Template.xlsx   -> "Download template" button
+#   data/rooms-data.json                 -> room list for the room-selection dialog
+#   data/course-data.json, faculty-data.json, studentgroup-data.json -> fallback inputs

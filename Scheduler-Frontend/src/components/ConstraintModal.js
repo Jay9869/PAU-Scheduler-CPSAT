@@ -1,25 +1,31 @@
 import React, { useMemo, useState } from 'react';
 import './ConstraintModal.css';
 
-const ConstraintModal = ({ isOpen, onClose, constraintDetails, timetables, onNavigate }) => {
+// Mapping from user-friendly names to internal names (SEPT 13 format)
+export const CONSTRAINT_MAPPING = {
+  'Same Student Group Overlaps': 'Same Student Group Overlaps',
+  'Different Student Group Overlaps': 'Different Student Group Overlaps',
+  'Lecturer Clashes': 'Lecturer Clashes',
+  'Lecturer Schedule Conflicts (Day/Time)': 'Lecturer Schedule Conflicts (Day/Time)',
+  'Lecturer Workload Violations': 'Lecturer Workload Violations',
+  'Consecutive Slot Violations': 'Consecutive Slot Violations',
+  'Missing or Extra Classes': 'Missing or Extra Classes',
+  'Same Course in Multiple Rooms on Same Day': 'Same Course in Multiple Rooms on Same Day',
+  'Room Capacity/Type Conflicts': 'Room Capacity/Type Conflicts',
+  'Classes During Break Time': 'Classes During Break Time',
+  'Late Classes': 'Late Classes',
+  'Course Spread': 'Spread Events Violations'
+};
+
+// Categories the user may ignore as a whole (the count stays visible, but turns grey and is not counted
+// in the "View Violations" number).
+export const IGNORABLE_CONSTRAINTS = ['Spread Events Violations'];
+
+const ConstraintModal = ({ isOpen, onClose, constraintDetails, timetables, onNavigate, ignoredConstraints = [], onToggleIgnore }) => {
   // Dash allows multiple dropdowns expanded at once.
   const [expandedConstraints, setExpandedConstraints] = useState(() => new Set());
 
-  // Mapping from user-friendly names to internal names (SEPT 13 format)
-  const constraintMapping = {
-    'Same Student Group Overlaps': 'Same Student Group Overlaps',
-    'Different Student Group Overlaps': 'Different Student Group Overlaps',
-    'Lecturer Clashes': 'Lecturer Clashes',
-    'Lecturer Schedule Conflicts (Day/Time)': 'Lecturer Schedule Conflicts (Day/Time)',
-    'Lecturer Workload Violations': 'Lecturer Workload Violations',
-    'Consecutive Slot Violations': 'Consecutive Slot Violations',
-    'Missing or Extra Classes': 'Missing or Extra Classes',
-    'Same Course in Multiple Rooms on Same Day': 'Same Course in Multiple Rooms on Same Day',
-    'Room Capacity/Type Conflicts': 'Room Capacity/Type Conflicts',
-    'Classes During Break Time': 'Classes During Break Time',
-    'Late Classes': 'Late Classes',
-    'Course Spread': 'Spread Events Violations'
-  };
+  const constraintMapping = CONSTRAINT_MAPPING;
 
   const groupMap = useMemo(() => {
     const map = new Map();
@@ -335,6 +341,11 @@ const ConstraintModal = ({ isOpen, onClose, constraintDetails, timetables, onNav
                 || displayName === 'Course Spread'
               );
               const isExpanded = expandedConstraints.has(displayName);
+              const isIgnorable = IGNORABLE_CONSTRAINTS.includes(internalName) && typeof onToggleIgnore === 'function';
+              const isIgnored = isIgnorable && ignoredConstraints.includes(internalName);
+              const countClass = count === 0
+                ? 'zero'
+                : (isIgnored ? 'non-zero ignored' : (isMediumCount ? 'non-zero medium' : 'non-zero'));
 
               return (
                 <div key={displayName} className="constraint-dropdown">
@@ -344,7 +355,19 @@ const ConstraintModal = ({ isOpen, onClose, constraintDetails, timetables, onNav
                   >
                     <span>{displayName}</span>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                      <span className={`constraint-count ${count === 0 ? 'zero' : (isMediumCount ? 'non-zero medium' : 'non-zero')}`}>
+                      {isIgnorable && (count > 0 || isIgnored) && (
+                        <button
+                          type="button"
+                          className={`constraint-ignore-btn ${isIgnored ? 'is-ignored' : ''}`}
+                          title={isIgnored
+                            ? 'Count this category in the View Violations number again'
+                            : 'Keep these listed, but do not count them in the View Violations number'}
+                          onClick={(e) => { e.stopPropagation(); onToggleIgnore(internalName); }}
+                        >
+                          {isIgnored ? 'Un-ignore' : 'Ignore'}
+                        </button>
+                      )}
+                      <span className={`constraint-count ${countClass}`}>
                         {count} Occurrence{count !== 1 ? 's' : ''}
                       </span>
                       <span className={`constraint-arrow ${isExpanded ? 'rotated' : ''}`}>
@@ -354,6 +377,11 @@ const ConstraintModal = ({ isOpen, onClose, constraintDetails, timetables, onNav
                   </div>
 
                   <div className={`constraint-details ${isExpanded ? 'expanded' : ''}`}>
+                    {isIgnored && count > 0 && (
+                      <div className="constraint-item" style={{ color: '#6c757d', fontStyle: 'italic' }}>
+                        Ignored: these are still listed, but not counted in the View Violations number.
+                      </div>
+                    )}
                     {count === 0 ? (
                       <div className="constraint-item" style={{ color: '#28a745', fontStyle: 'italic' }}>
                         No violations found.

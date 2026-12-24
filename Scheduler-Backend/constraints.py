@@ -1536,7 +1536,8 @@ class Constraints:
         
         detailed_violations['Consecutive Slot Violations'] = consecutive_violations
         
-        # 6b. Three Unit Split Violations
+        # 6b. Preference (NOT a violation): a TYD 3-unit course is better split 2+1 across days,
+        #     but one 3-hour block is allowed.  Reported separately so it never counts as a violation.
         three_unit_split_violations = []
         for course_key, events in events_by_course.items():
             course_id, student_group_id = course_key
@@ -1574,10 +1575,10 @@ class Constraints:
                         'day': days_str,
                         'credits': course.credits,
                         'location': f"{course.code} for {student_group.name}",
-                        'reason': "TYD 3-unit course has all 3 hours on the same day"
+                        'reason': "Preference only: TYD 3-unit course is one same-day block (a 2+1 split across days is preferred)"
                     })
 
-        detailed_violations['Three Unit Split Violations'] = three_unit_split_violations
+        detailed_violations['Preferences Not Met'] = three_unit_split_violations
 
         # 7. Missing or Extra Classes
         course_allocation_issues = []

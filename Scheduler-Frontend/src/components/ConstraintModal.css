@@ -79,8 +79,45 @@
   background-color: #dca235;
 }
 
+.constraint-count.non-zero.ignored {
+  background-color: #8c9199;
+}
+
 .constraint-header.active .constraint-count {
   background-color: rgba(255, 255, 255, 0.2);
+}
+
+.constraint-header.active .constraint-count.ignored {
+  background-color: rgba(190, 195, 202, 0.55);
+}
+
+.constraint-ignore-btn {
+  background: transparent;
+  color: #11214D;
+  border: 1px solid #11214D;
+  border-radius: 12px;
+  padding: 3px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.constraint-ignore-btn:hover {
+  background-color: rgba(17, 33, 77, 0.08);
+}
+
+.constraint-ignore-btn.is-ignored {
+  color: #6c757d;
+  border-color: #8c9199;
+}
+
+.constraint-header.active .constraint-ignore-btn {
+  color: white;
+  border-color: rgba(255, 255, 255, 0.75);
+}
+
+.constraint-header.active .constraint-ignore-btn:hover {
+  background-color: rgba(255, 255, 255, 0.15);
 }
 
 .constraint-arrow {

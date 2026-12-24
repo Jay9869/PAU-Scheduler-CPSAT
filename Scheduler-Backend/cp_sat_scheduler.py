@@ -50,6 +50,7 @@ class CpSatRepairConfig:
     late_as_soft: bool = False           # True: last-hour classes are a heavy soft penalty instead of a hard rule
     late_soft_weight: int = 5_000_000    # per late class when late_as_soft=True
     relative_gap: float = 0.0            # stop early when proven within this gap (0 = prove optimal)
+    fix_times: bool = False              # keep every class at its hinted day/hour and only choose rooms (fast room polish)
     extra_solver_params: Tuple[Tuple[str, Any], ...] = ()   # (name, value) pairs copied onto solver.parameters
     log_search: bool = False
 
@@ -837,6 +838,12 @@ def repair_timetable_with_cpsat(
     # Violation indicators that must be 0 (true hard constraints in CP-SAT).
     hard_must_hold: List[cp_model.IntVar] = []
 
+    # 0. Room polish: keep every class at its hinted time slot and let the solver choose rooms only.
+    if cfg.fix_times and seed_pos:
+        for eid in event_ids:
+            if eid in seed_pos:
+                model.add(t_var[eid] == int(seed_pos[eid][1]))
+
     # 1. Minimize changes relative to DE seed
     if cfg.minimize_changes and seed_pos:
         for eid in event_ids:
@@ -1344,7 +1351,7 @@ def build_staged_configs(
     total_budget_seconds: float = 240.0,
     num_workers: int = 2,
     random_seed: int = 20260101,
-    stage1_fraction: float = 0.35,
+    stage1_fraction: float = 0.55,
     late_as_soft: bool = False,
     deterministic_time: Optional[float] = None,
 ) -> Tuple[CpSatRepairConfig, CpSatRepairConfig]:
@@ -1368,11 +1375,22 @@ def build_staged_configs(
     )
     s1_time = max(20.0, float(total_budget_seconds) * float(stage1_fraction))
     s2_time = max(10.0, float(total_budget_seconds) - s1_time)
+    # Stage 1 only needs to find ANY timetable that obeys the hard rules, so it leaves out the four families of
+    # preference constraints (same room per day, spread, 3-unit split, lecturer workload). They are never enforced
+    # in stage 1 anyway; building them only bloated the model (first solution: ~205s -> ~60-80s on the same input).
+    lean = dict(common)
+    lean.update(
+        enforce_same_course_same_room_per_day=False,
+        enforce_no_free_day=False,
+        enforce_three_unit_split_across_days=False,
+        enforce_lecturer_workload=False,
+    )
     cfg1 = CpSatRepairConfig(
         time_limit_seconds=s1_time,
         optimize_soft_terms=False,
         stop_after_first_solution=True,
-        **common,
+        extra_solver_params=(('cp_model_probing_level', 0),),   # skip the slow probing pass: ~25% faster to first solution
+        **lean,
     )
     cfg2 = CpSatRepairConfig(
         time_limit_seconds=s2_time,
@@ -1394,10 +1412,15 @@ def solve_timetable_staged(
     deterministic_time: Optional[float] = None,
     log=print,
 ) -> Tuple[np.ndarray, Dict[str, Any]]:
-    """Stage 1: any hard-feasible timetable (fast).  Stage 2: minimise soft penalties, hinted by stage 1.
+    """Stage 1: any hard-feasible timetable.  Stage 2: minimise soft penalties, hinted by stage 1.
 
-    Returns (chromosome, report).  Raises CpSatInfeasibleError only if stage 1 cannot find a feasible
-    timetable inside its budget (then the caller may fall back to the DE seed).
+    Stage 1 has two attempts so a slow machine does not end with an unrepaired timetable:
+      A) all hard rules, "no late classes" enforced      (up to ~55% of the budget)
+      B) "no late classes" demoted to a heavy penalty, same starting hint, different seed (the remaining time)
+    Whatever time stage 1 does not use goes to stage 2.
+
+    Returns (chromosome, report).  Raises CpSatInfeasibleError only if BOTH attempts fail; the caller then
+    falls back to the unrepaired starting timetable and must tell the user.
     """
     cfg1, cfg2 = build_staged_configs(
         total_budget_seconds=total_budget_seconds,
@@ -1405,17 +1428,44 @@ def solve_timetable_staged(
         random_seed=random_seed,
         deterministic_time=deterministic_time,
     )
-    report: Dict[str, Any] = {'stage1': None, 'stage2': None, 'improved': False}
+    report: Dict[str, Any] = {'stage1': None, 'stage2': None, 'improved': False, 'late_relaxed': False}
     t0 = time.time()
 
-    log(f"[CP-SAT] stage 1 (feasibility) budget={cfg1.time_limit_seconds:.0f}s workers={cfg1.num_workers}")
-    sol = repair_timetable_with_cpsat(input_data, seed_chromosome=seed_chromosome, config=cfg1)
+    log(f"[CP-SAT] stage 1 attempt A (all hard rules) budget={cfg1.time_limit_seconds:.0f}s workers={cfg1.num_workers}")
+    try:
+        sol = repair_timetable_with_cpsat(input_data, seed_chromosome=seed_chromosome, config=cfg1)
+    except CpSatInfeasibleError as exc_a:
+        remaining = float(total_budget_seconds) - (time.time() - t0)
+        report['stage1_attempt_a_error'] = str(exc_a)[:200]
+        if remaining < 20.0:
+            raise
+        log(f"[CP-SAT] attempt A failed ({exc_a}); attempt B (late classes as heavy penalty) budget={remaining - 3:.0f}s")
+        cfg_b = replace(cfg1, late_as_soft=True, random_seed=int(random_seed) + 1,
+                        time_limit_seconds=max(15.0, remaining - 3.0))
+        sol = repair_timetable_with_cpsat(input_data, seed_chromosome=seed_chromosome, config=cfg_b)   # the hint matters: ~49s with it, >85s without
+        report['late_relaxed'] = True
+        cfg2 = replace(cfg2, late_as_soft=True)
     report['stage1'] = dict(LAST_SOLVE_STATS, elapsed=round(time.time() - t0, 1))
     log(f"[CP-SAT] stage 1 done in {time.time() - t0:.1f}s")
 
     remaining = float(total_budget_seconds) - (time.time() - t0)
     if remaining < 10.0:
         return sol, report
+
+    # Stage 1.5: with all class times frozen, choosing rooms is a small problem; this clears most
+    # "same course in several rooms" cases in seconds, before the full optimisation starts.
+    if remaining >= 40.0:
+        polish_budget = min(90.0, remaining * 0.25)
+        log(f"[CP-SAT] stage 1.5 (room polish, times fixed) budget={polish_budget:.0f}s")
+        try:
+            sol = repair_timetable_with_cpsat(
+                input_data, seed_chromosome=sol,
+                config=replace(cfg2, fix_times=True, time_limit_seconds=polish_budget))
+            report['room_polish'] = dict(LAST_SOLVE_STATS)
+            log(f"[CP-SAT] stage 1.5 done: {report['room_polish']}")
+        except CpSatInfeasibleError as e:
+            log(f"[CP-SAT] room polish returned nothing ({e}); continuing with stage-1 timetable")
+        remaining = float(total_budget_seconds) - (time.time() - t0)
 
     cfg2 = replace(cfg2, time_limit_seconds=remaining)
     log(f"[CP-SAT] stage 2 (optimise) budget={remaining:.0f}s")

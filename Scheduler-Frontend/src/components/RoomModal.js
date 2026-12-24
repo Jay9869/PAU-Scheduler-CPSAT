@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import './RoomModal.css';
 import LecturerModal from './LecturerModal';
+import { computeRoomUsageWindow, roomFreeForHours, windowLabel, MAX_BLOCK_HOURS } from '../utils/roomAvailability';
 
 const RoomModal = ({
   isOpen,
@@ -11,6 +12,7 @@ const RoomModal = ({
   timetables,
   currentRow,
   currentCol,
+  currentGroupIdx,
   isManual,
   isMultiLecturer,
   courseName,
@@ -24,32 +26,22 @@ const RoomModal = ({
   const [searchTerm, setSearchTerm] = useState('');
   const [buildingFilter, setBuildingFilter] = useState('ALL');
   const [showAvailableOnly, setShowAvailableOnly] = useState(true);
-  const [roomUsage, setRoomUsage] = useState({});
+  const [usageWindow, setUsageWindow] = useState([]);   // one entry per hour: who has which room
+  const [durationFilter, setDurationFilter] = useState(1); // show rooms free for 1, 2 or 3 consecutive hours
 
   const [lecturerModalOpen, setLecturerModalOpen] = useState(false);
   const [selectedLecturer, setSelectedLecturer] = useState(null);
 
   const computeRoomUsage = useCallback(() => {
-    const usage = {};
-    
-    if (!timetables || currentRow === undefined || currentCol === undefined) return;
-
-    timetables.forEach((timetableData) => {
-      const timetable = timetableData.timetable || [];
-      if (currentRow < timetable.length && currentCol < timetable[currentRow].length) {
-        const cell = timetable[currentRow][currentCol];
-        const roomMatch = cell?.match(/Room:\s*([^\n,]+)/);
-        if (roomMatch && roomMatch[1]) {
-          const room = roomMatch[1].trim();
-          if (room && room !== 'Unknown') {
-            usage[room] = timetableData.student_group?.name || timetableData.student_group || 'Unknown Group';
-          }
-        }
-      }
-    });
-
-    setRoomUsage(usage);
-  }, [timetables, currentRow, currentCol]);
+    setUsageWindow(computeRoomUsageWindow({
+      timetables,
+      currentGroupIdx,
+      currentRow,
+      currentCol,
+      courseName,
+      maxHours: MAX_BLOCK_HOURS,
+    }));
+  }, [timetables, currentGroupIdx, currentRow, currentCol, courseName]);
 
   useEffect(() => {
     if (isOpen) {
@@ -60,6 +52,7 @@ const RoomModal = ({
       setSearchTerm('');
       setBuildingFilter('ALL');
       setShowAvailableOnly(true);
+      setDurationFilter(1);
 
       const current = String(currentLecturer || '').trim();
       if (current && !current.includes(',')) {
@@ -82,7 +75,7 @@ const RoomModal = ({
   const filteredRooms = (roomsData || []).filter(room => {
     const matchesSearch = room.name?.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesBuilding = buildingFilter === 'ALL' || room.building === buildingFilter;
-    const isAvailable = !roomUsage[room.name];
+    const isAvailable = roomFreeForHours(room.name, usageWindow, durationFilter).free;
     const matchesAvailability = !showAvailableOnly || isAvailable;
 
     return matchesSearch && matchesBuilding && matchesAvailability;
@@ -160,6 +153,17 @@ const RoomModal = ({
             )}
 
             <select
+              value={durationFilter}
+              onChange={(e) => setDurationFilter(parseInt(e.target.value, 10))}
+              title="Only rooms that are free for this many consecutive hours, starting at the slot you clicked"
+              style={{ width: '170px', fontSize: '13px', padding: '6px 12px', borderRadius: '6px', border: '2px solid #e0e0e0' }}
+            >
+              <option value={1}>Free for 1 hour</option>
+              <option value={2}>Free for 2 hours in a row</option>
+              <option value={3}>Free for 3 hours in a row</option>
+            </select>
+
+            <select
               value={buildingFilter}
               onChange={(e) => setBuildingFilter(e.target.value)}
               style={{ width: '180px', fontSize: '13px', padding: '6px 12px', borderRadius: '6px', border: '2px solid #e0e0e0' }}
@@ -171,6 +175,14 @@ const RoomModal = ({
           </div>
         </div>
 
+        {durationFilter > 1 && (
+          <div style={{ fontSize: '12px', color: '#11214D', margin: '-6px 0 10px 0' }}>
+            {usageWindow.slice(0, durationFilter).some((o) => o.blocked)
+              ? `No room can be free for ${durationFilter} hours here: the break or the end of the day falls inside the window.`
+              : `Showing rooms free for all ${durationFilter} hours ${windowLabel(usageWindow, durationFilter)}`}
+          </div>
+        )}
+
         <div className="room-options">
           {filteredRooms.length === 0 ? (
             <div style={{ padding: '20px', textAlign: 'center', color: '#666' }}>
@@ -178,8 +190,15 @@ const RoomModal = ({
             </div>
           ) : (
             filteredRooms.map((room, idx) => {
-              const isOccupied = roomUsage[room.name];
+              const availability = roomFreeForHours(room.name, usageWindow, durationFilter);
+              const reason = availability.reason;
+              const isOccupied = !availability.free;
               const isSelected = selectedRoom === room.name;
+              const statusText = availability.free
+                ? (durationFilter > 1 ? `Free ${windowLabel(usageWindow, durationFilter)}` : 'Available')
+                : reason && reason.type === 'occupied'
+                  ? `Occupied${reason.label ? ` at ${reason.label}` : ''} by ${reason.by}`
+                  : 'Not possible (break / end of day)';
 
               return (
                 <button
@@ -189,7 +208,7 @@ const RoomModal = ({
                 >
                   <span>{room.name}</span>
                   <span className="room-info">
-                    {isOccupied ? `Occupied by ${isOccupied}` : 'Available'} | {room.building} | Capacity: {room.capacity}
+                    {statusText} | {room.building} | Capacity: {room.capacity}
                   </span>
                 </button>
               );
