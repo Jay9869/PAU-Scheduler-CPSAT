@@ -354,6 +354,40 @@ def update_job_status(upload_id, status=None, progress=None, error=None, result=
 
 
 # --- Timetable Processor ---
+
+CPSAT_PIPELINE_VERSION = "v3 (lean stage 1, room polish, per-stage workers)"
+
+
+def detect_real_cores() -> int:
+    """CPU cores this process may really use.  CPSAT_CORES wins; otherwise respect container (cgroup) limits,
+    because os.cpu_count() inside Docker / Hugging Face reports the HOST's cores, not your share."""
+    env = os.environ.get('CPSAT_CORES')
+    if env:
+        try:
+            return max(1, int(env))
+        except ValueError:
+            pass
+    cores = os.cpu_count() or 2
+    try:
+        cores = min(cores, len(os.sched_getaffinity(0)))
+    except Exception:
+        pass
+    try:                                              # cgroup v2: "<quota> <period>" or "max <period>"
+        with open('/sys/fs/cgroup/cpu.max') as fh:
+            quota, period = fh.read().split()[:2]
+        if quota != 'max':
+            cores = min(cores, max(1, int(-(-int(quota) // int(period)))))
+    except Exception:
+        try:                                          # cgroup v1
+            with open('/sys/fs/cgroup/cpu/cpu.cfs_quota_us') as fq, open('/sys/fs/cgroup/cpu/cpu.cfs_period_us') as fp:
+                quota, period = int(fq.read()), int(fp.read())
+            if quota > 0:
+                cores = min(cores, max(1, int(-(-quota // period))))
+        except Exception:
+            pass
+    return max(1, cores)
+
+
 class TimetableProcessor:
     def __init__(self, upload_id, input_data, config):
         self.upload_id = upload_id
@@ -1280,6 +1314,7 @@ class TimetableProcessor:
         feasibility_diag = None
         cpsat_degraded = False
         cpsat_report = None
+        cpsat_error = None
         try:
             solver_mode = 'de'
             cpsat_time_limit = 300.0
@@ -1296,28 +1331,41 @@ class TimetableProcessor:
             use_cpsat_repair = (solver_mode in {'hybrid', 'cpsat', 'cp-sat', 'cpsat_repair'})
             if use_cpsat_repair and repair_timetable_with_cpsat is not None and best_solution is not None:
                 print(f"[{job_id}] Running staged CP-SAT (mode={solver_mode}, total budget={cpsat_time_limit}s)...")
+                cpsat_workers, cpsat_stage1_workers = 4, 2
                 try:
-                    # Workers: use up to 8 of this machine's cores (more workers = a more diverse search);
-                    # override with config.cpsat_workers.
-                    cpsat_workers = max(2, min(8, os.cpu_count() or 2))
+                    real_cores = detect_real_cores()
+                    # Stage 1 (find any valid timetable): one worker per real core; more workers only slow it down.
+                    cpsat_stage1_workers = max(1, min(8, real_cores))
+                    # Stage 2 (improve): extra workers still help even when they share cores (they run different
+                    # search strategies), so use up to twice the cores, between 4 and 8.
+                    cpsat_workers = max(4, min(8, real_cores * 2))
                     if isinstance(self.config, dict):
                         cpsat_workers = int(self.config.get('cpsat_workers', cpsat_workers) or cpsat_workers)
+                        cpsat_stage1_workers = int(self.config.get('cpsat_stage1_workers', cpsat_stage1_workers) or cpsat_stage1_workers)
                     cpsat_seed = int(locals().get('seed', 20260101)) % (2 ** 31)
+                    print(f"[{job_id}] [CP-SAT] pipeline {CPSAT_PIPELINE_VERSION} | real cores={real_cores} | "
+                          f"stage-1 workers={cpsat_stage1_workers} | stage-2 workers={cpsat_workers} | budget={cpsat_time_limit}s")
 
-                    best_solution, cpsat_report = solve_timetable_staged(
-                        input_data,
-                        best_solution,
+                    staged_kwargs = dict(
                         total_budget_seconds=cpsat_time_limit,
                         num_workers=cpsat_workers,
                         random_seed=cpsat_seed,
                         log=lambda m: print(f"[{job_id}] {m}"),
                     )
+                    # Tolerate app.py and cp_sat_scheduler.py being deployed out of step with each other.
+                    import inspect
+                    if 'stage1_workers' in inspect.signature(solve_timetable_staged).parameters:
+                        staged_kwargs['stage1_workers'] = cpsat_stage1_workers
+                    else:
+                        print(f"[{job_id}] [CP-SAT] WARNING: cp_sat_scheduler.py is an older version than app.py (no stage1_workers)")
+                    best_solution, cpsat_report = solve_timetable_staged(input_data, best_solution, **staged_kwargs)
                     print(f"[{job_id}] CP-SAT staged report: {cpsat_report}")
                 except CpSatInfeasibleError as e:
                     # Stage 1 could not find ANY hard-feasible timetable in its budget.
                     # Do NOT hide this: the timetable below is only the raw DE seed.
                     print(f"[{job_id}] CP-SAT FAILED - returning unrepaired DE seed: {e}")
                     cpsat_degraded = True
+                    cpsat_error = f"timeout: {e}"[:400]
                     try:
                         _add_impossible(
                             'cpsat_degraded',
@@ -1334,8 +1382,10 @@ class TimetableProcessor:
                         except Exception as anal_e:
                             print(f"[{job_id}] Feasibility analysis failed: {anal_e}")
                 except Exception as e:
-                    print(f"[{job_id}] CP-SAT setup failed: {e}")
+                    print(f"[{job_id}] CP-SAT setup failed ({type(e).__name__}): {e}")
+                    import traceback; traceback.print_exc()
                     cpsat_degraded = True
+                    cpsat_error = f"{type(e).__name__}: {e}"[:400]
         except Exception as repair_err:
             print(f"[{job_id}] Warning: CP-SAT module encountered an outer error: {repair_err}")
 
@@ -1621,15 +1671,21 @@ class TimetableProcessor:
             # Tells the UI whether the CP-SAT optimiser actually delivered (see the red banner in TimetableGenerator).
             "solver_report": {
                 "degraded": bool(cpsat_degraded),
-                "message": ("The CP-SAT optimiser could not produce a timetable within its time limit on this server, so the result "
-                            "is the unrepaired starting timetable. Increase the time limit (REACT_APP_CPSAT_TIME_LIMIT) or use more "
-                            "CPU, then generate again.") if cpsat_degraded else (
-                           "The strict solve ran out of time, so a fallback was used: this timetable has no clashes or room problems "
-                           "but may contain classes in the last hour (17:30) and more soft violations than usual. "
-                           "Increase the time limit (REACT_APP_CPSAT_TIME_LIMIT) and generate again for a better result."
-                           ) if bool((cpsat_report or {}).get("late_relaxed")) else "",
+                "message": (
+                    ("The CP-SAT optimiser could not produce a timetable within its time limit on this server, so the result "
+                     "is the unrepaired starting timetable." 
+                    #  "Increase the time limit (REACT_APP_CPSAT_TIME_LIMIT) or use more " "CPU, then generate again."
+                     )
+                    if (cpsat_degraded and str(cpsat_error or "").startswith("timeout")) else
+                    ("The CP-SAT optimiser stopped with an error on this server, so the result is the unrepaired starting "
+                     "timetable. The cause is in the server log (look for 'CP-SAT setup failed').")
+                    if cpsat_degraded else (
+                    "The strict solve ran out of time, so a fallback was used: this timetable has no clashes or room problems "
+                    "but may contain classes in the last hour (17:30) and more soft violations than usual. "
+                    # "Increase the time limit (REACT_APP_CPSAT_TIME_LIMIT) and generate again for a better result."
+                    ) if bool((cpsat_report or {}).get("late_relaxed")) else ""),
                 "late_relaxed": bool((cpsat_report or {}).get("late_relaxed")),
-                "details": make_json_serializable(cpsat_report) if cpsat_report else None,
+                "details": make_json_serializable(cpsat_report) if cpsat_report else ({"error": cpsat_error, "pipeline": CPSAT_PIPELINE_VERSION} if cpsat_error else None),
             },
             "unsatisfied_constraints": make_json_serializable(unsatisfied_constraints) if isinstance(unsatisfied_constraints, list) else [],
             "performance_metrics": {

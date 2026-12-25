@@ -1251,7 +1251,7 @@ def repair_timetable_with_cpsat(
     solver = cp_model.CpSolver()
     import os as _os
     workers = int(max(1, cfg.num_workers))
-    workers = min(workers, max(1, _os.cpu_count() or 1))   # never oversubscribe the container
+    workers = min(workers, 16)   # callers choose the count: stage 1 = real cores, stage 2 may use more (oversubscribed)
     solver.parameters.num_search_workers = workers
     solver.parameters.max_time_in_seconds = float(cfg.time_limit_seconds)  # wall-clock safety cap
     if cfg.deterministic_time:
@@ -1352,6 +1352,7 @@ def build_staged_configs(
     num_workers: int = 2,
     random_seed: int = 20260101,
     stage1_fraction: float = 0.55,
+    stage1_workers: Optional[int] = None,
     late_as_soft: bool = False,
     deterministic_time: Optional[float] = None,
 ) -> Tuple[CpSatRepairConfig, CpSatRepairConfig]:
@@ -1385,6 +1386,7 @@ def build_staged_configs(
         enforce_three_unit_split_across_days=False,
         enforce_lecturer_workload=False,
     )
+    lean['num_workers'] = int(stage1_workers) if stage1_workers else int(num_workers)
     cfg1 = CpSatRepairConfig(
         time_limit_seconds=s1_time,
         optimize_soft_terms=False,
@@ -1410,6 +1412,7 @@ def solve_timetable_staged(
     num_workers: int = 2,
     random_seed: int = 20260101,
     deterministic_time: Optional[float] = None,
+    stage1_workers: Optional[int] = None,
     log=print,
 ) -> Tuple[np.ndarray, Dict[str, Any]]:
     """Stage 1: any hard-feasible timetable.  Stage 2: minimise soft penalties, hinted by stage 1.
@@ -1427,6 +1430,7 @@ def solve_timetable_staged(
         num_workers=num_workers,
         random_seed=random_seed,
         deterministic_time=deterministic_time,
+        stage1_workers=stage1_workers,
     )
     report: Dict[str, Any] = {'stage1': None, 'stage2': None, 'improved': False, 'late_relaxed': False}
     t0 = time.time()
@@ -1460,7 +1464,8 @@ def solve_timetable_staged(
         try:
             sol = repair_timetable_with_cpsat(
                 input_data, seed_chromosome=sol,
-                config=replace(cfg2, fix_times=True, time_limit_seconds=polish_budget))
+                config=replace(cfg2, fix_times=True, time_limit_seconds=polish_budget,
+                               num_workers=int(stage1_workers) if stage1_workers else cfg2.num_workers))
             report['room_polish'] = dict(LAST_SOLVE_STATS)
             log(f"[CP-SAT] stage 1.5 done: {report['room_polish']}")
         except CpSatInfeasibleError as e:
