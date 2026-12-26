@@ -24,7 +24,7 @@ __pycache__/
 # Latest generated / edited timetable and its violation report
 /data/fresh_timetable_data.json
 /data/timetable_data.json
-/data/constraint_violations.json
+/data/constraint_violations*.json
 # Parsed copy of the most recent upload
 /data/last_input_data.json
 # Developer scratch output

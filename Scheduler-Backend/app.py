@@ -11,6 +11,7 @@ Fixed issues:
 """
 
 import os
+import re
 import json
 import uuid
 import tempfile
@@ -354,6 +355,21 @@ def update_job_status(upload_id, status=None, progress=None, error=None, result=
 
 
 # --- Timetable Processor ---
+
+
+def _per_upload_violations_path(upload_id) -> str:
+    """Each upload keeps its OWN copy of its violations, so a newer run or a second user cannot overwrite them."""
+    safe = re.sub(r'[^A-Za-z0-9_.-]', '_', str(upload_id or 'unknown'))
+    return os.path.join(os.path.dirname(__file__), 'data', f'constraint_violations_{safe}.json')
+
+
+def _write_per_upload_violations(upload_id, payload) -> None:
+    try:
+        with open(_per_upload_violations_path(upload_id), 'w', encoding='utf-8') as fh:
+            json.dump(payload, fh, ensure_ascii=False, indent=2)
+    except Exception as exc:
+        print(f"Warning: could not write per-upload violations for {upload_id}: {exc}")
+
 
 CPSAT_PIPELINE_VERSION = "v3 (lean stage 1, room polish, per-stage workers)"
 
@@ -1673,16 +1689,15 @@ class TimetableProcessor:
                 "degraded": bool(cpsat_degraded),
                 "message": (
                     ("The CP-SAT optimiser could not produce a timetable within its time limit on this server, so the result "
-                     "is the unrepaired starting timetable." 
-                    #  "Increase the time limit (REACT_APP_CPSAT_TIME_LIMIT) or use more " "CPU, then generate again."
-                     )
+                     "is the unrepaired starting timetable. Increase the time limit (REACT_APP_CPSAT_TIME_LIMIT) or use more "
+                     "CPU, then generate again.")
                     if (cpsat_degraded and str(cpsat_error or "").startswith("timeout")) else
                     ("The CP-SAT optimiser stopped with an error on this server, so the result is the unrepaired starting "
                      "timetable. The cause is in the server log (look for 'CP-SAT setup failed').")
                     if cpsat_degraded else (
                     "The strict solve ran out of time, so a fallback was used: this timetable has no clashes or room problems "
                     "but may contain classes in the last hour (17:30) and more soft violations than usual. "
-                    # "Increase the time limit (REACT_APP_CPSAT_TIME_LIMIT) and generate again for a better result."
+                    "Increase the time limit (REACT_APP_CPSAT_TIME_LIMIT) and generate again for a better result."
                     ) if bool((cpsat_report or {}).get("late_relaxed")) else ""),
                 "late_relaxed": bool((cpsat_report or {}).get("late_relaxed")),
                 "details": make_json_serializable(cpsat_report) if cpsat_report else ({"error": cpsat_error, "pipeline": CPSAT_PIPELINE_VERSION} if cpsat_error else None),
@@ -1709,6 +1724,7 @@ class TimetableProcessor:
                 detailed_to_save = make_json_serializable(detailed_violations) if detailed_violations else {}
                 _json.dump(detailed_to_save, vf, indent=2, ensure_ascii=False)
                 print(f"[{job_id}] Saved {len(detailed_to_save)} detailed constraint types to {violations_path}")
+            _write_per_upload_violations(job_id, detailed_to_save)
             
             # Print a compact summary
             try:
@@ -1716,7 +1732,7 @@ class TimetableProcessor:
                     print("[DETAILED VIOLATIONS] Summary:")
                     for k, val in detailed_violations.items():
                         try:
-                            count = len(val) if isinstance(val, list) else (int(val) if isinstance(val, (int, float)) else 1)
+                            count = len(val) if isinstance(val, (list, dict)) else (int(val) if isinstance(val, (int, float)) else 1)   # an empty dict (e.g. missing_classes) is 0, not 1
                         except Exception:
                             count = 0
                         if count > 0:
@@ -2549,8 +2565,10 @@ def get_constraint_violations(upload_id):
     """Get detailed constraint violations for a timetable"""
     try:
         data_dir = os.path.join(os.path.dirname(__file__), 'data')
-        violations_path = os.path.join(data_dir, 'constraint_violations.json')
-        
+        violations_path = _per_upload_violations_path(upload_id)
+        if not os.path.exists(violations_path):
+            violations_path = os.path.join(data_dir, 'constraint_violations.json')   # older runs / older clients
+
         if not os.path.exists(violations_path):
             return jsonify({'violations': {}}), 200
             
@@ -2663,6 +2681,7 @@ def save_timetable_changes():
             violations_path = os.path.join(data_dir, 'constraint_violations.json')
             with open(violations_path, 'w', encoding='utf-8') as vf:
                 json.dump(make_json_serializable(updated_violations), vf, ensure_ascii=False, indent=2)
+            _write_per_upload_violations(upload_id, make_json_serializable(updated_violations))
         except Exception as exc2:
             print(f"Warning: could not recompute constraint violations after save (engine mode): {exc2}")
             # Fall back to simplified Dash/UI recompute if available.
@@ -2679,6 +2698,7 @@ def save_timetable_changes():
                 violations_path = os.path.join(data_dir, 'constraint_violations.json')
                 with open(violations_path, 'w', encoding='utf-8') as vf:
                     json.dump(updated_violations, vf, ensure_ascii=False, indent=2)
+                _write_per_upload_violations(upload_id, updated_violations)
             except Exception as exc3:
                 print(f"Warning: could not recompute constraint violations after save (fallback dash mode): {exc3}")
         
