@@ -168,6 +168,10 @@ TITLES = {
     "COURSE_NO_GROUP": "Course has no student group",
     "COURSE_GROUP_UNKNOWN": "Course uses a student group that is not defined",
     "COURSE_ROOM_TYPE": "Course needs a room type that does not exist",
+    "COURSE_CODE_TYPE_CLASH": "Same course code asks for different room types in different rows",
+    "COURSE_NO_ROOM": "Group has no usable room of the course's room type",
+    "COURSE_ROOM_TOO_SMALL": "Every usable room of the course's type is smaller than the group",
+    "COURSE_ROOM_TYPE_CASE": "Room type spelled differently from the Classrooms sheet (matched automatically)",
     "COURSE_ONE_CREDIT": "One-credit courses are scheduled as 3 hours",
     "LECT_DUPLICATE": "Lecturer listed more than once",
     "LECT_BLANK_EMAIL": "Lecturer row has no email address",
@@ -352,7 +356,7 @@ def _check_rooms(out, ctx, R, **_):
         if tc and not rtype:
             out.add("warning", "ROOM_NO_TYPE", "Classrooms", row, f"Room '{name}' has no Classroom Type.",
                     "Fill in the type (e.g. Classroom, Comp Lab).")
-        rooms.append(dict(name=name, cap=cap, building=b, type=_norm(rtype), row=row))
+        rooms.append(dict(name=name, cap=cap, building=b, type=_norm(rtype), type_raw=rtype, row=row))
     for k, rows in names.items():
         if len(rows) > 1:
             out.add("error", "ROOM_DUPLICATE", "Classrooms", rows[0],
@@ -416,6 +420,7 @@ def _check_courses(out, ctx, C, **_):
 
     rows_by_gc = defaultdict(list)          # (group, code) -> rows
     credits_by_code = defaultdict(lambda: defaultdict(list))
+    types_by_code = defaultdict(lambda: defaultdict(list))
     lect_by_code = defaultdict(lambda: defaultdict(list))
     lect_hours = defaultdict(int)
     lect_with_courses = set()
@@ -453,6 +458,13 @@ def _check_courses(out, ctx, C, **_):
 
         if type_c:
             rt = _norm(r[type_c])
+            raw_type = _s(r[type_c])
+            exact_types = {x["type_raw"] for x in rooms}
+            if raw_type and raw_type not in exact_types and rt in room_types:
+                spelled = next((x["type_raw"] for x in rooms if x["type"] == rt), raw_type)
+                out.add("info", "COURSE_ROOM_TYPE_CASE", "Courses", row,
+                        f"{label}: room type '{raw_type}' is spelled '{spelled}' in the Classrooms sheet; it is matched automatically.",
+                        f"Use '{spelled}' to keep the sheets consistent.")
             if rt and room_types and rt not in room_types:
                 out.add("error", "COURSE_ROOM_TYPE", "Courses", row,
                         f"{label}: needs room type '{_s(r[type_c])}' but no such room exists in Classrooms "
@@ -506,7 +518,18 @@ def _check_courses(out, ctx, C, **_):
                         "Use exactly the Group ID from the Student Groups sheet.")
                 continue
             rows_by_gc[(g, code)].append(row)
+            if rt and rooms:
+                usable = [r for r in rooms if r["type"] == rt and not (groups[g]["building"] == "TYD" and r["building"] == "SST")]
+                if not usable and rt in room_types:
+                    out.add("error", "COURSE_NO_ROOM", "Courses", row,
+                            f"{label}: group '{g}' needs room type '{_s(r[type_c])}' but every room of that type is in a building this group may not use.",
+                            "Add a suitable room, or change the course's room type.")
+                elif usable and groups[g]["size"] > max(r["cap"] for r in usable) > 0:
+                    out.add("error", "COURSE_ROOM_TOO_SMALL", "Courses", row,
+                            f"{label}: group '{g}' has {groups[g]['size']} students but the largest '{_s(r[type_c])}' room it may use seats "
+                            f"{max(r['cap'] for r in usable)}.", "Add a bigger room or check the group size.")
             credits_by_code[code][credits].append((g, row))
+            types_by_code[code][rt].append((g, row))
             groups[g]["hours"] += hours
             groups[g]["courses"] += 1
             if lecs:
@@ -529,6 +552,14 @@ def _check_courses(out, ctx, C, **_):
             out.add("warning", "COURSE_CODE_CREDIT_CLASH", "Courses", first_row,
                     f"Course code '{code.upper()}' has different credit units in different groups ({detail}). "
                     "The scheduler resolves a code to one course, so block rules (consecutive hours) can be applied wrongly.",
+                    "Give the courses different codes (e.g. add a suffix).")
+    for code, by_t in types_by_code.items():
+        if len({t for t in by_t if t}) > 1:
+            detail = "; ".join(f"'{t}': {', '.join(sorted({g for g, _ in v}))}" for t, v in sorted(by_t.items()))
+            first_row = min(rw for v in by_t.values() for _, rw in v)
+            out.add("warning", "COURSE_CODE_TYPE_CLASH", "Courses", first_row,
+                    f"Course code '{code.upper()}' asks for different room types in different rows ({detail}). "
+                    "The scheduler keeps one course per code, so one of these room types is ignored.",
                     "Give the courses different codes (e.g. add a suffix).")
     if ctx.get("one_credit_rows"):
         rows = ctx["one_credit_rows"]

@@ -50,7 +50,7 @@ def load_input(path):
             maxc = int(r[7]) if r[7] not in (None, "") else 3
         except Exception:
             maxc = 3
-        lecturers[email] = dict(status=status, days=r[4], times=r[5],
+        lecturers[email] = dict(name=str(r[1] or "").strip().lower(), status=status, days=r[4], times=r[5],
                                 max_hours=max(2, min(8, maxh)), max_consec=max(2, min(8, maxc)))
 
     rooms = {}
@@ -94,7 +94,7 @@ def load_input_json(path):
         email = str(f.get("id", "")).strip().lower()
         if not email:
             continue
-        lecturers[email] = dict(status=f.get("status"), days=f.get("avail_days"), times=f.get("avail_times"),
+        lecturers[email] = dict(name=str(f.get("name") or "").strip().lower(), status=f.get("status"), days=f.get("avail_days"), times=f.get("avail_times"),
                                 max_hours=max(2, min(8, int(f.get("available_hours") or 4))),
                                 max_consec=max(2, min(8, int(f.get("available_consecutive_hours") or 3))))
     rooms = {}
@@ -152,8 +152,15 @@ def main():
     else:
         lecturers, rooms, groups, expected, course_info, dup_rows, wb = load_input(a.xlsx)
     data = json.load(open(a.json, encoding="utf-8"))
-    if isinstance(data, dict):              # timetable_data.json (the saved, hand-edited version) wraps the list
-        data = data.get("timetables") or data.get("timetables_raw") or data.get("data") or []
+    if isinstance(data, dict):
+        # Accepts: timetable_data.json / /api/get-saved-timetable  -> {"timetables": [...]}
+        #          /get-timetable-status/<id>                      -> {"result": {"timetables_raw": [...]}}
+        inner = data.get("result") if isinstance(data.get("result"), dict) else data
+        data = (inner.get("timetables_raw") or inner.get("timetables") or data.get("timetables")
+                or data.get("timetables_raw") or data.get("data") or [])
+    if not isinstance(data, list) or not data:
+        sys.exit("Could not find a list of timetables in that file. Save the page from "
+                 "/get-timetable-status/<id> or /api/get-saved-timetable/<id> as .json and try again.")
 
     problems = defaultdict(list)     # hard problems
     notes = defaultdict(list)        # informational / soft
@@ -184,6 +191,21 @@ def main():
                     continue
                 events.append(dict(group=gid, day=d, hour=h, code=norm(m.group(1)),
                                    lect=m.group(2).strip().lower(), room=m.group(3).strip()))
+
+    # The scheduler prints a lecturer's NAME in the timetable when the Lecturers sheet has one, and the email
+    # otherwise.  Map names back to ids so limits and clashes are looked up for the right person.
+    ids_by_name = defaultdict(set)
+    for lid, L in lecturers.items():
+        if L.get("name"):
+            ids_by_name[L["name"]].add(lid)
+    for e in events:
+        if e["lect"] in lecturers:
+            continue
+        cands = ids_by_name.get(e["lect"])
+        if cands:
+            info = course_info.get((e["group"], e["code"]))
+            exp_lect = info["lecturer"] if info else ""
+            e["lect"] = exp_lect if exp_lect in cands else sorted(cands)[0]
 
     # ---- 1. groups present --------------------------------------------------
     for g in groups:

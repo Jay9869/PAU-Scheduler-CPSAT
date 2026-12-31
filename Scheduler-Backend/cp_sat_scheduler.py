@@ -701,8 +701,20 @@ def repair_timetable_with_cpsat(
                 })
         except Exception:
             details = []
+        try:
+            _seen, _bits = set(), []
+            for _d in details:
+                _k = (_d.get('course_code'), _d.get('required_room_type'), _d.get('group_name'))
+                if _k in _seen:
+                    continue
+                _seen.add(_k)
+                _bits.append(f"{_d.get('course_code')} for {_d.get('group_name')} needs room type '{_d.get('required_room_type')}' "
+                             f"({_d.get('candidate_rooms_after_building')} usable rooms)")
+            _why = "; ".join(_bits[:4]) + (f"; and {len(_bits) - 4} more" if len(_bits) > 4 else "")
+        except Exception:
+            _why = ""
         raise CpSatInfeasibleError(
-            f"CP-SAT repair infeasible: {len(empty_events)} events have no allowed placements",
+            f"CP-SAT repair infeasible: {len(empty_events)} events have no allowed placements" + (f" - {_why}" if _why else ""),
             diagnostic={
                 'empty_count': len(empty_events),
                 'empty_event_ids': empty_events[:25],
@@ -1351,7 +1363,7 @@ def build_staged_configs(
     total_budget_seconds: float = 240.0,
     num_workers: int = 2,
     random_seed: int = 20260101,
-    stage1_fraction: float = 0.55,
+    stage1_fraction: float = 0.35,
     stage1_workers: Optional[int] = None,
     late_as_soft: bool = False,
     deterministic_time: Optional[float] = None,
@@ -1418,7 +1430,7 @@ def solve_timetable_staged(
     """Stage 1: any hard-feasible timetable.  Stage 2: minimise soft penalties, hinted by stage 1.
 
     Stage 1 has two attempts so a slow machine does not end with an unrepaired timetable:
-      A) all hard rules, "no late classes" enforced      (up to ~55% of the budget)
+      A) all hard rules, "no late classes" enforced      (up to ~35% of the budget)
       B) "no late classes" demoted to a heavy penalty, same starting hint, different seed (the remaining time)
     Whatever time stage 1 does not use goes to stage 2.
 

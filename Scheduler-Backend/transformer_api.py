@@ -601,6 +601,17 @@ def transform_excel_to_json(file_or_path: FileInput) -> dict:
             f"Unknown IDs (from Courses): {missing_sorted}. Declared IDs (from Student Groups): {declared_sorted}"
         )
 
+    # The scheduler compares room types EXACTLY, so 'Phy lab' (Courses sheet) would never match 'Phy Lab'
+    # (Classrooms sheet) and every class of that course would have nowhere to go.  Use the Classrooms
+    # spelling for any room type that differs only by capitalisation or spacing.
+    def _rt_key(v):
+        return " ".join(str(v or "").split()).lower()
+    _canonical_room_type = {}
+    for _r in rooms:
+        _canonical_room_type.setdefault(_rt_key(_r["room_type"]), _r["room_type"])
+    for _c in courses:
+        _c["required_room_type"] = _canonical_room_type.get(_rt_key(_c["required_room_type"]), _c["required_room_type"])
+
     # Build JSON-compatible structures
     course_json = [
         {

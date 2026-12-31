@@ -175,8 +175,8 @@ export const generateTimetable = async (uploadId, progressCallback, options) => 
         solver_mode: 'hybrid',
         cpsat_enforce_workload: true,
         cpsat_soft_optimize: true,
-        cpsat_time_limit_seconds: Number(process.env.REACT_APP_CPSAT_TIME_LIMIT) || 600,
-        cpsat_soft_time_limit_seconds: Number(process.env.REACT_APP_CPSAT_SOFT_TIME_LIMIT) || 600
+        cpsat_time_limit_seconds: Number(process.env.REACT_APP_CPSAT_TIME_LIMIT) || 900,
+        cpsat_soft_time_limit_seconds: Number(process.env.REACT_APP_CPSAT_SOFT_TIME_LIMIT) || 900
       }
     };
 

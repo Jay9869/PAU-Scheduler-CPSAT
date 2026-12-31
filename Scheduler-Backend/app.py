@@ -371,7 +371,7 @@ def _write_per_upload_violations(upload_id, payload) -> None:
         print(f"Warning: could not write per-upload violations for {upload_id}: {exc}")
 
 
-CPSAT_PIPELINE_VERSION = "v3 (lean stage 1, room polish, per-stage workers)"
+CPSAT_PIPELINE_VERSION = "v4 (room types ignore capitalisation, shorter strict attempt, clearer errors)"
 
 
 def detect_real_cores() -> int:
@@ -1381,7 +1381,7 @@ class TimetableProcessor:
                     # Do NOT hide this: the timetable below is only the raw DE seed.
                     print(f"[{job_id}] CP-SAT FAILED - returning unrepaired DE seed: {e}")
                     cpsat_degraded = True
-                    cpsat_error = f"timeout: {e}"[:400]
+                    cpsat_error = (f"timeout: {e}" if "timeout" in str(e).lower() else f"impossible: {e}")[:600]
                     try:
                         _add_impossible(
                             'cpsat_degraded',
@@ -1692,6 +1692,10 @@ class TimetableProcessor:
                      "is the unrepaired starting timetable. Increase the time limit (REACT_APP_CPSAT_TIME_LIMIT) or use more "
                      "CPU, then generate again.")
                     if (cpsat_degraded and str(cpsat_error or "").startswith("timeout")) else
+                    ("No valid timetable can be built from this data, so the result is the unrepaired starting timetable. "
+                     + str(cpsat_error or "")[len("impossible: "):][:420]
+                     + " Check room types, group sizes and lecturer availability in your Excel file.")
+                    if (cpsat_degraded and str(cpsat_error or "").startswith("impossible")) else
                     ("The CP-SAT optimiser stopped with an error on this server, so the result is the unrepaired starting "
                      "timetable. The cause is in the server log (look for 'CP-SAT setup failed').")
                     if cpsat_degraded else (

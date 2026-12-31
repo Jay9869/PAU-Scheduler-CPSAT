@@ -117,8 +117,39 @@ const ConstraintModal = ({ isOpen, onClose, constraintDetails, timetables, onNav
     });
   };
 
+  // ---- Lecturer workload violations: find the lecturer's classes on that day, per student group ----
+  const lecturerCellsInGroup = (groupIdx, lecturer, day) => {
+    const grid = timetables?.[groupIdx]?.timetable;
+    if (!Array.isArray(grid) || !lecturer || !day) return [];
+    const dayIdx = { MON: 0, TUE: 1, WED: 2, THU: 3, FRI: 4 }[String(day).trim().slice(0, 3).toUpperCase()];
+    if (dayIdx === undefined) return [];
+    const wanted = String(lecturer).trim().toLowerCase();
+    const out = [];
+    for (let r = 0; r < grid.length; r++) {
+      const cell = Array.isArray(grid[r]) ? grid[r][dayIdx + 1] : null;
+      const m = /Lecturer:\s*([^,\n]+)/i.exec(String(cell || ''));
+      if (m && m[1].trim().toLowerCase() === wanted) out.push({ row: r, col: dayIdx + 1 });
+    }
+    return out;
+  };
+
+  // The student group in which this lecturer teaches the most hours on that day (first one wins a tie).
+  const findGroupWithMostLecturerHours = (violation) => {
+    let bestIdx = null;
+    let bestCount = 0;
+    (timetables || []).forEach((_, idx) => {
+      const n = lecturerCellsInGroup(idx, violation.lecturer, violation.day).length;
+      if (n > bestCount) { bestCount = n; bestIdx = idx; }
+    });
+    return bestIdx;
+  };
+
   const findTargetGroupIdx = (internalName, violation) => {
     if (!violation || typeof violation !== 'object') return null;
+
+    if (internalName === 'Lecturer Workload Violations') {
+      return findGroupWithMostLecturerHours(violation);
+    }
 
     if (internalName === 'Same Student Group Overlaps') {
       return groupMap.has(violation.group) ? groupMap.get(violation.group) : null;
@@ -396,7 +427,7 @@ const ConstraintModal = ({ isOpen, onClose, constraintDetails, timetables, onNav
                           <div
                             key={idx}
                             className={`constraint-item ${isClickable ? 'clickable' : ''}`}
-                            title={isClickable ? "Click to view this student group's timetable" : undefined}
+                            title={isClickable ? (internalName === 'Lecturer Workload Violations' ? "Click to open the student group where this lecturer teaches the most hours that day" : "Click to view this student group's timetable") : undefined}
                             onClick={() => {
                               if (!isClickable) return;
                               
@@ -533,6 +564,15 @@ const ConstraintModal = ({ isOpen, onClose, constraintDetails, timetables, onNav
                                 if (occ.length > 0) {
                                   targetRow = occ[0].row;
                                   targetCol = occ[0].col;
+                                }
+                              }
+
+                              // Workload violations carry only a lecturer and a day: flash that lecturer's first class that day.
+                              if (internalName === 'Lecturer Workload Violations' && (targetRow === null || targetCol === null)) {
+                                const cells = lecturerCellsInGroup(targetGroupIdx, violation.lecturer, violation.day);
+                                if (cells.length > 0) {
+                                  targetRow = cells[0].row;
+                                  targetCol = cells[0].col;
                                 }
                               }
 
