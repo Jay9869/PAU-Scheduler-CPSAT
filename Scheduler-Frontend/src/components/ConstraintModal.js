@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import './ConstraintModal.css';
+import WorkloadGroupsModal from './WorkloadGroupsModal';
 
 // Mapping from user-friendly names to internal names (SEPT 13 format)
 export const CONSTRAINT_MAPPING = {
@@ -24,6 +25,7 @@ export const IGNORABLE_CONSTRAINTS = ['Spread Events Violations'];
 const ConstraintModal = ({ isOpen, onClose, constraintDetails, timetables, onNavigate, ignoredConstraints = [], onToggleIgnore }) => {
   // Dash allows multiple dropdowns expanded at once.
   const [expandedConstraints, setExpandedConstraints] = useState(() => new Set());
+  const [workloadDetail, setWorkloadDetail] = useState(null); // the workload violation whose groups are being listed
 
   const constraintMapping = CONSTRAINT_MAPPING;
 
@@ -427,9 +429,15 @@ const ConstraintModal = ({ isOpen, onClose, constraintDetails, timetables, onNav
                           <div
                             key={idx}
                             className={`constraint-item ${isClickable ? 'clickable' : ''}`}
-                            title={isClickable ? (internalName === 'Lecturer Workload Violations' ? "Click to open the student group where this lecturer teaches the most hours that day" : "Click to view this student group's timetable") : undefined}
+                            title={isClickable ? (internalName === 'Lecturer Workload Violations' ? "Click to see every student group that uses this lecturer that day" : "Click to view this student group's timetable") : undefined}
                             onClick={() => {
                               if (!isClickable) return;
+
+                              // Workload violations: show every student group that uses this lecturer that day.
+                              if (internalName === 'Lecturer Workload Violations') {
+                                setWorkloadDetail(violation);
+                                return;
+                              }
                               
                               // Attempt to parse day/time for flashing
                               let targetRow = null;
@@ -567,15 +575,6 @@ const ConstraintModal = ({ isOpen, onClose, constraintDetails, timetables, onNav
                                 }
                               }
 
-                              // Workload violations carry only a lecturer and a day: flash that lecturer's first class that day.
-                              if (internalName === 'Lecturer Workload Violations' && (targetRow === null || targetCol === null)) {
-                                const cells = lecturerCellsInGroup(targetGroupIdx, violation.lecturer, violation.day);
-                                if (cells.length > 0) {
-                                  targetRow = cells[0].row;
-                                  targetCol = cells[0].col;
-                                }
-                              }
-
                               onNavigate(targetGroupIdx, targetRow, targetCol);
                             //   onClose(); // Keep closed or open? User said "redirects me", usually implies closing and showing logic.
                             }}
@@ -601,6 +600,15 @@ const ConstraintModal = ({ isOpen, onClose, constraintDetails, timetables, onNav
           </button>
         </div>
       </div>
+      <WorkloadGroupsModal
+        violation={workloadDetail}
+        timetables={timetables}
+        onClose={() => setWorkloadDetail(null)}
+        onPick={(groupIdx, row, col) => {
+          setWorkloadDetail(null);
+          onNavigate(groupIdx, row, col);
+        }}
+      />
     </>
   );
 };
