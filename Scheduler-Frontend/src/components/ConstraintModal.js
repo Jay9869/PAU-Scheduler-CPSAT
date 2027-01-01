@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import './ConstraintModal.css';
 import WorkloadGroupsModal from './WorkloadGroupsModal';
+import { isItemIgnorable, itemKey, splitIgnoredItems } from '../utils/violationItems';
 
 // Mapping from user-friendly names to internal names (SEPT 13 format)
 export const CONSTRAINT_MAPPING = {
@@ -22,8 +23,9 @@ export const CONSTRAINT_MAPPING = {
 // in the "View Violations" number).
 export const IGNORABLE_CONSTRAINTS = ['Spread Events Violations'];
 
-const ConstraintModal = ({ isOpen, onClose, constraintDetails, timetables, onNavigate, ignoredConstraints = [], onToggleIgnore }) => {
+const ConstraintModal = ({ isOpen, onClose, constraintDetails, timetables, onNavigate, ignoredConstraints = [], onToggleIgnore, ignoredItemKeys = [], onToggleIgnoreItem, onClearIgnoredItems }) => {
   // Dash allows multiple dropdowns expanded at once.
+  const [ignoredOpen, setIgnoredOpen] = useState(false);
   const [expandedConstraints, setExpandedConstraints] = useState(() => new Set());
   const [workloadDetail, setWorkloadDetail] = useState(null); // the workload violation whose groups are being listed
 
@@ -376,51 +378,17 @@ const ConstraintModal = ({ isOpen, onClose, constraintDetails, timetables, onNav
               const isExpanded = expandedConstraints.has(displayName);
               const isIgnorable = IGNORABLE_CONSTRAINTS.includes(internalName) && typeof onToggleIgnore === 'function';
               const isIgnored = isIgnorable && ignoredConstraints.includes(internalName);
-              const countClass = count === 0
+
+              const canIgnoreItems = typeof onToggleIgnoreItem === 'function';
+              const { active, ignored: ignoredItems } = canIgnoreItems
+                ? splitIgnoredItems(internalName, violations, ignoredItemKeys)
+                : { active: (Array.isArray(violations) ? violations : []).map((violation, idx) => ({ violation, idx })), ignored: [] };
+              const activeCount = active.length;
+              const countClass = activeCount === 0
                 ? 'zero'
                 : (isIgnored ? 'non-zero ignored' : (isMediumCount ? 'non-zero medium' : 'non-zero'));
 
-              return (
-                <div key={displayName} className="constraint-dropdown">
-                  <div
-                    className={`constraint-header ${isExpanded ? 'active' : ''}`}
-                    onClick={() => toggleConstraint(displayName)}
-                  >
-                    <span>{displayName}</span>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                      {isIgnorable && (count > 0 || isIgnored) && (
-                        <button
-                          type="button"
-                          className={`constraint-ignore-btn ${isIgnored ? 'is-ignored' : ''}`}
-                          title={isIgnored
-                            ? 'Count this category in the View Violations number again'
-                            : 'Keep these listed, but do not count them in the View Violations number'}
-                          onClick={(e) => { e.stopPropagation(); onToggleIgnore(internalName); }}
-                        >
-                          {isIgnored ? 'Un-ignore' : 'Ignore'}
-                        </button>
-                      )}
-                      <span className={`constraint-count ${countClass}`}>
-                        {count} Occurrence{count !== 1 ? 's' : ''}
-                      </span>
-                      <span className={`constraint-arrow ${isExpanded ? 'rotated' : ''}`}>
-                        ^
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className={`constraint-details ${isExpanded ? 'expanded' : ''}`}>
-                    {isIgnored && count > 0 && (
-                      <div className="constraint-item" style={{ color: '#6c757d', fontStyle: 'italic' }}>
-                        Ignored: these are still listed, but not counted in the View Violations number.
-                      </div>
-                    )}
-                    {count === 0 ? (
-                      <div className="constraint-item" style={{ color: '#28a745', fontStyle: 'italic' }}>
-                        No violations found.
-                      </div>
-                    ) : (
-                      violations.map((violation, idx) => {
+              const renderItem = (violation, idx, ignoredItem) => {
                         const targetGroupIdx = findTargetGroupIdx(internalName, violation);
                         const itemText = buildItemText(internalName, violation);
                         const isClickable = targetGroupIdx !== null && targetGroupIdx !== undefined;
@@ -428,7 +396,7 @@ const ConstraintModal = ({ isOpen, onClose, constraintDetails, timetables, onNav
                         return (
                           <div
                             key={idx}
-                            className={`constraint-item ${isClickable ? 'clickable' : ''}`}
+                            className={`constraint-item ${isClickable ? 'clickable' : ''} ${ignoredItem ? 'ignored-item' : ''}`}
                             title={isClickable ? (internalName === 'Lecturer Workload Violations' ? "Click to see every student group that uses this lecturer that day" : "Click to view this student group's timetable") : undefined}
                             onClick={() => {
                               if (!isClickable) return;
@@ -579,10 +547,86 @@ const ConstraintModal = ({ isOpen, onClose, constraintDetails, timetables, onNav
                             //   onClose(); // Keep closed or open? User said "redirects me", usually implies closing and showing logic.
                             }}
                           >
-                            {itemText}
+                            <span className="constraint-item-text">{itemText}</span>
+                            {typeof onToggleIgnoreItem === 'function' && isItemIgnorable(internalName, violation) && (
+                              <button
+                                type="button"
+                                className={`constraint-ignore-btn item-btn ${ignoredItem ? 'is-ignored' : ''}`}
+                                title={ignoredItem
+                                  ? 'Count this violation in the View Violations number again'
+                                  : 'Keep this listed, but do not count it in the View Violations number'}
+                                onClick={(e) => { e.stopPropagation(); onToggleIgnoreItem(itemKey(internalName, violation)); }}
+                              >
+                                {ignoredItem ? 'Un-ignore' : 'Ignore'}
+                              </button>
+                            )}
                           </div>
                         );
-                      })
+};
+
+              return (
+                <div key={displayName} className="constraint-dropdown">
+                  <div
+                    className={`constraint-header ${isExpanded ? 'active' : ''}`}
+                    onClick={() => toggleConstraint(displayName)}
+                  >
+                    <span>{displayName}</span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                      {isIgnorable && (count > 0 || isIgnored) && (
+                        <button
+                          type="button"
+                          className={`constraint-ignore-btn ${isIgnored ? 'is-ignored' : ''}`}
+                          title={isIgnored
+                            ? 'Count this category in the View Violations number again'
+                            : 'Keep these listed, but do not count them in the View Violations number'}
+                          onClick={(e) => { e.stopPropagation(); onToggleIgnore(internalName); }}
+                        >
+                          {isIgnored ? 'Un-ignore' : 'Ignore'}
+                        </button>
+                      )}
+                      <span className={`constraint-count ${countClass}`}>
+                        {activeCount} Occurrence{activeCount !== 1 ? 's' : ''}
+                      </span>
+                      <span className={`constraint-arrow ${isExpanded ? 'rotated' : ''}`}>
+                        ^
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className={`constraint-details ${isExpanded ? 'expanded' : ''}`}>
+                    {isIgnored && count > 0 && (
+                      <div className="constraint-item" style={{ color: '#6c757d', fontStyle: 'italic' }}>
+                        Ignored: these are still listed, but not counted in the View Violations number.
+                      </div>
+                    )}
+                    {count === 0 ? (
+                      <div className="constraint-item" style={{ color: '#28a745', fontStyle: 'italic' }}>
+                        No violations found.
+                      </div>
+                    ) : (
+                      active.map(({ violation, idx }) => renderItem(violation, idx, false))
+                    )}
+                    {count > 0 && activeCount === 0 && ignoredItems.length > 0 && (
+                      <div className="constraint-item" style={{ color: '#28a745', fontStyle: 'italic' }}>
+                        No active violations (all are ignored below).
+                      </div>
+                    )}
+                    {ignoredItems.length > 0 && (
+                      <div className="ignored-section">
+                        <div className="ignored-section-header" onClick={() => setIgnoredOpen(o => !o)}>
+                          <span>Ignored violations ({ignoredItems.length}) {ignoredOpen ? '▾' : '▸'}</span>
+                          {typeof onClearIgnoredItems === 'function' && (
+                            <button
+                              type="button"
+                              className="constraint-ignore-btn item-btn"
+                              onClick={(e) => { e.stopPropagation(); onClearIgnoredItems(); }}
+                            >
+                              Un-ignore all
+                            </button>
+                          )}
+                        </div>
+                        {ignoredOpen && ignoredItems.map(({ violation, idx }) => renderItem(violation, idx, true))}
+                      </div>
                     )}
                   </div>
                 </div>

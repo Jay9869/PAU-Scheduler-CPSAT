@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import './TimetableResults.css';
 import InteractiveTimetable from './InteractiveTimetable';
 
-const TimetableResults = ({ result, uploadId }) => {
+const TimetableResults = ({ result, uploadId, session, onAttachInput }) => {
   const [timetablesData, setTimetablesData] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -39,6 +39,8 @@ const TimetableResults = ({ result, uploadId }) => {
       <InteractiveTimetable 
         timetablesData={timetablesData}
         uploadId={uploadId}
+        session={session}
+        onAttachInput={onAttachInput}
         onSave={(updatedTimetables, updatedManualCells) => {
           // Handle saving updated timetables if needed
           console.log('Timetables updated:', updatedTimetables);

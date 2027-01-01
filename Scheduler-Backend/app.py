@@ -244,6 +244,9 @@ def get_upload_record(upload_id):
     except Exception as exc:
         print(f"[PERSIST] Failed to read upload {upload_id}: {exc}")
         return None
+    if meta.get('no_input'):          # an uploaded Excel timetable: there is no input spreadsheet
+        return {'input_data': None, 'json_data': None, 'no_input': True,
+                'filename': meta.get('filename'), 'file_path': meta.get('file_path')}
     try:
         json_data = meta.get('json_data')
         record = {
@@ -2442,6 +2445,11 @@ def download_template():
 def get_rooms_data():
     """Get rooms data for room selection modal"""
     try:
+        upload_id = request.args.get('upload_id')
+        if upload_id and _is_upload_id(upload_id):
+            rooms = ((get_upload_record(upload_id) or {}).get('json_data') or {}).get('rooms')
+            if rooms:
+                return jsonify({'rooms': rooms}), 200
         data_dir = os.path.join(os.path.dirname(__file__), 'data')
         rooms_path = os.path.join(data_dir, 'rooms-data.json')
         
@@ -2466,6 +2474,9 @@ def get_course_lecturers(upload_id):
     """
     try:
         data_dir = os.path.join(os.path.dirname(__file__), 'data')
+
+        if _is_upload_id(upload_id) and (get_upload_record(upload_id) or {}).get('no_input'):
+            return jsonify({'course_lecturers': {}}), 200    # never borrow another upload's lecturers
 
         # Prefer the per-upload json_data stored in memory.
         json_data = None
@@ -2657,6 +2668,10 @@ def save_timetable_changes():
                 room_name = m_room.group(1).strip() if m_room else None
                 return course_code, room_name, lecturer_id
 
+            if upload_id and _is_upload_id(upload_id) and (get_upload_record(upload_id) or {}).get('no_input'):
+                _write_per_upload_violations(upload_id, {})
+                return jsonify({'status': 'success', 'message': 'Timetable saved successfully'}), 200
+
             # Load input_data: prefer in-memory per upload_id; fallback to persisted last_input_data.json
             input_data = None
             try:
@@ -2743,6 +2758,183 @@ def get_saved_timetable(upload_id):
     except Exception as exc:
         print(f"Error loading saved timetable: {exc}")
         return jsonify({'error': f'Failed to load saved timetable: {str(exc)}'}), 500
+
+
+# ============================================================================
+# SAVE / RELOAD PROGRESS, AND EDIT A PREVIOUSLY DOWNLOADED EXCEL TIMETABLE
+# ============================================================================
+def _is_upload_id(value) -> bool:
+    try:
+        return str(uuid.UUID(str(value))) == str(value)
+    except ValueError:
+        return False
+
+
+def _source_data(upload_id):
+    return make_json_serializable((get_upload_record(upload_id) or {}).get('json_data'))
+
+
+def _course_map(upload_id):
+    """Course names from this upload's spreadsheet (None -> the exporter's default file)."""
+    courses = ((get_upload_record(upload_id) or {}).get('json_data') or {}).get('courses') or []
+    return {c['code']: c for c in courses if c.get('code')} or None
+
+
+def _excel_path(upload_id):
+    return os.path.join(UPLOADS_DIR, f'{upload_id}_timetable.xlsx')
+
+
+def _open_session(timetables, manual_cells, json_data, filename, excel_bytes=None):
+    """Register a reloaded timetable so editing, saving and downloading work as after a generation."""
+    upload_id = str(uuid.uuid4())
+    input_data = initialize_input_data_from_json(json_data) if json_data else None
+    meta = {'filename': filename, 'upload_time': datetime.now().isoformat(),
+            'json_data': json_data, 'no_input': input_data is None, 'file_path': None}
+    if excel_bytes:
+        meta['file_path'] = _excel_path(upload_id)
+        with open(meta['file_path'], 'wb') as fh:
+            fh.write(excel_bytes)
+    with open(_upload_meta_path(upload_id), 'w', encoding='utf-8') as fh:
+        json.dump(meta, fh)
+
+    violations = {}
+    if input_data is not None:
+        from timetable_recompute import recompute_constraint_violations
+        violations = make_json_serializable(recompute_constraint_violations(input_data, timetables) or {})
+    _write_per_upload_violations(upload_id, violations)
+
+    set_job(upload_id, {'status': 'completed', 'progress': 100, 'error': None, 'config': {},
+                        'start_time': meta['upload_time'], 'result': {'timetables_raw': timetables}})
+    with open(os.path.join(DATA_DIR, 'timetable_data.json'), 'w', encoding='utf-8') as fh:
+        json.dump({'timetables': timetables, 'manual_cells': manual_cells, 'upload_id': upload_id,
+                   'timestamp': meta['upload_time']}, fh, ensure_ascii=False)
+    return upload_id
+
+
+@app.route('/api/session/save', methods=['POST'])
+def save_session():
+    import base64
+    import session_restore
+    data = request.get_json(silent=True) or {}
+    upload_id = data.get('upload_id')
+    record = get_upload_record(upload_id) if _is_upload_id(upload_id) else None
+    if not record:
+        return jsonify({'error': 'The server no longer has this timetable (it may have restarted), '
+                                 'so a complete progress file cannot be made.'}), 404
+    try:
+        excel = None
+        if os.path.exists(_excel_path(upload_id)):
+            with open(_excel_path(upload_id), 'rb') as fh:
+                excel = base64.b64encode(fh.read()).decode('ascii')
+        return jsonify(session_restore.build_bundle(
+            timetables=data.get('timetables'), manual_cells=data.get('manual_cells'), ui=data.get('ui'),
+            json_data=make_json_serializable(record.get('json_data')), filename=record.get('filename'),
+            excel=excel))
+    except session_restore.SessionError as exc:
+        return jsonify({'error': str(exc)}), 400
+    except OSError:
+        return jsonify({'error': 'The uploaded Excel file is no longer on the server. Upload it again.'}), 404
+
+
+@app.route('/api/session/load', methods=['POST'])
+def load_session():
+    """Accepts a progress file (.json) or a downloaded SST/TYD timetable (.xlsx)."""
+    import base64
+    import session_restore
+    file = request.files.get('file')
+    if file is None or not file.filename:
+        return jsonify({'error': 'No file provided'}), 400
+    name = os.path.basename(file.filename)
+    try:
+        raw = file.read()
+        if name.lower().endswith('.json'):
+            bundle = session_restore.read_bundle(raw)
+            excel = base64.b64decode(bundle['excel']) if bundle.get('excel') else None
+            timetables, manual, ui = bundle['timetables'], bundle.get('manual_cells') or [], bundle.get('ui') or {}
+            json_data, source = bundle.get('input'), bundle.get('source_file') or name
+            has_lecturers = True
+        elif name.lower().endswith('.xlsx'):
+            timetables, has_lecturers, embedded = session_restore.read_excel(raw, name)
+            if embedded:
+                embedded = session_restore.restrict_input(
+                    embedded, [t['student_group']['name'] for t in timetables])
+                session_restore.set_group_ids(timetables, embedded)
+            excel, manual, ui, json_data, source = raw, [], {}, embedded, name
+        else:
+            return jsonify({'error': 'Choose a .json progress file or a .xlsx timetable.'}), 400
+        upload_id = _open_session(timetables, manual, json_data, source, excel)
+    except session_restore.SessionError as exc:
+        return jsonify({'error': str(exc)}), 400
+    except Exception as exc:
+        import traceback
+        print(traceback.format_exc())
+        return jsonify({'error': f'Could not load this file: {exc}'}), 400
+    return jsonify({'upload_id': upload_id, 'timetables': timetables, 'manual_cells': manual, 'ui': ui,
+                    'source_file': source, 'from_excel': excel is not None, 'has_input': bool(json_data),
+                    'has_lecturers': has_lecturers})
+
+
+@app.route('/api/session/attach-input', methods=['POST'])
+def attach_input():
+    """Add the input spreadsheet to a reopened Excel timetable that does not carry it, to check violations."""
+    import session_restore
+    from transformer_api import transform_excel_to_json, validate_excel_structure
+    upload_id = request.form.get('upload_id')
+    file = request.files.get('file')
+    if not _is_upload_id(upload_id) or not os.path.exists(_excel_path(upload_id)):
+        return jsonify({'error': 'The Excel timetable is no longer on the server. Upload it again.'}), 404
+    if file is None or not file.filename.lower().endswith('.xlsx'):
+        return jsonify({'error': 'Choose the .xlsx input spreadsheet.'}), 400
+    temp = os.path.join(UPLOADS_DIR, f'{uuid.uuid4()}_input.xlsx')
+    try:
+        timetables = json.loads(request.form.get('timetables') or '[]')
+        manual = json.loads(request.form.get('manual_cells') or '[]')
+        session_restore.check_timetables(timetables)
+        file.save(temp)
+        valid, message = validate_excel_structure(temp)
+        if not valid:
+            return jsonify({'error': f'That is not an input spreadsheet: {message}'}), 400
+        json_data = session_restore.restrict_input(
+            make_json_serializable(transform_excel_to_json(temp)),
+            [session_restore._group_name(t) for t in timetables])
+        session_restore.set_group_ids(timetables, json_data)
+        session_restore.fill_lecturers(timetables, json_data)
+        with open(_excel_path(upload_id), 'rb') as fh:
+            original = fh.read()
+        source = (get_upload_record(upload_id) or {}).get('filename') or 'Timetable.xlsx'
+        new_id = _open_session(timetables, manual, json_data, source, original)
+    except session_restore.SessionError as exc:
+        return jsonify({'error': str(exc)}), 400
+    except Exception as exc:
+        import traceback
+        print(traceback.format_exc())
+        return jsonify({'error': f'Could not use this spreadsheet: {exc}'}), 400
+    finally:
+        if os.path.exists(temp):
+            os.remove(temp)
+    return jsonify({'upload_id': new_id, 'timetables': timetables, 'manual_cells': manual, 'ui': {},
+                    'source_file': source, 'from_excel': True, 'has_input': True, 'has_lecturers': True})
+
+
+@app.route('/api/session/updated-excel', methods=['POST'])
+def updated_excel():
+    import session_restore
+    data = request.get_json(silent=True) or {}
+    upload_id = data.get('upload_id')
+    record = get_upload_record(upload_id) if _is_upload_id(upload_id) else None
+    if not record or not os.path.exists(_excel_path(upload_id)):
+        return jsonify({'error': 'The original Excel file is no longer on the server. Upload it again.'}), 404
+    try:
+        session_restore.check_timetables(data.get('timetables'))
+        with open(_excel_path(upload_id), 'rb') as fh:
+            original = fh.read()
+        output = session_restore.write_excel(original, data['timetables'],
+                                             make_json_serializable(record.get('json_data')))
+    except session_restore.SessionError as exc:
+        return jsonify({'error': str(exc)}), 400
+    base = os.path.splitext(record.get('filename') or 'Timetable')[0]
+    return send_file(io.BytesIO(output), as_attachment=True, download_name=f'{base}_updated.xlsx',
+                     mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
 
 
 @app.route('/', methods=['GET'])
@@ -2925,7 +3117,7 @@ def export_sst_timetables(upload_id):
         if not export_data:
             return jsonify({'error': 'No timetable data found'}), 500
 
-        excel_bytes, filename = output_data.export_sst_timetables_bytes_from_data(export_data)
+        excel_bytes, filename = output_data.export_sst_timetables_bytes_from_data(export_data, _course_map(upload_id), _source_data(upload_id))
         # Defensive: some code paths may return a nested tuple
         if isinstance(excel_bytes, tuple) and len(excel_bytes) == 2:
             excel_bytes, nested_name = excel_bytes
@@ -2961,7 +3153,7 @@ def export_tyd_timetables(upload_id):
         if not export_data:
             return jsonify({'error': 'No timetable data found'}), 500
 
-        excel_bytes, filename = output_data.export_tyd_timetables_bytes_from_data(export_data)
+        excel_bytes, filename = output_data.export_tyd_timetables_bytes_from_data(export_data, _course_map(upload_id), _source_data(upload_id))
         # Defensive: some code paths may return a nested tuple
         if isinstance(excel_bytes, tuple) and len(excel_bytes) == 2:
             excel_bytes, nested_name = excel_bytes
@@ -2997,7 +3189,7 @@ def export_lecturer_timetables(upload_id):
         if not export_data:
             return jsonify({'error': 'No timetable data found'}), 500
 
-        excel_bytes, filename = output_data.export_lecturer_timetables_bytes_from_data(export_data)
+        excel_bytes, filename = output_data.export_lecturer_timetables_bytes_from_data(export_data, _course_map(upload_id))
         # Defensive: some code paths may return a nested tuple
         if isinstance(excel_bytes, tuple) and len(excel_bytes) == 2:
             excel_bytes, nested_name = excel_bytes

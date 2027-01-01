@@ -412,10 +412,10 @@ export const openDashUI = (uploadId) => {
  * Get rooms data for room selection
  * @returns {Promise<Array>} Array of room objects
  */
-export const getRoomsData = async () => {
+export const getRoomsData = async (uploadId) => {
   try {
     const response = await makeRequestWithRetry(() =>
-      apiClient.get('/api/get-rooms-data')
+      apiClient.get('/api/get-rooms-data', { params: uploadId ? { upload_id: uploadId } : {} })
     );
     return response.data.rooms || [];
   } catch (error) {
@@ -489,6 +489,77 @@ export const getSavedTimetable = async (uploadId) => {
   } catch (error) {
     console.error('Error fetching saved timetable:', error);
     return { timetables: null, manual_cells: [] };
+  }
+};
+
+// Error text from a failed request, including file downloads (where the error body arrives as a Blob).
+const errorText = async (err) => {
+  let data = err?.response?.data;
+  if (typeof Blob !== 'undefined' && data instanceof Blob) {
+    try { data = JSON.parse(await data.text()); } catch (e) { data = null; }
+  }
+  return data?.error || err?.message || 'Request failed';
+};
+
+const saveBlob = (blob, filename) => {
+  const url = window.URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.URL.revokeObjectURL(url);
+};
+
+/** Download everything about the current timetable as one JSON progress file. */
+export const saveProgress = async ({ uploadId, timetables, manualCells, ui }) => {
+  try {
+    const response = await apiClient.post('/api/session/save', {
+      upload_id: uploadId, timetables, manual_cells: manualCells, ui,
+    });
+    const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
+    saveBlob(new Blob([JSON.stringify(response.data)], { type: 'application/json' }), `Timetable_Progress_${stamp}.json`);
+  } catch (err) {
+    throw new Error(await errorText(err));
+  }
+};
+
+/** Reopen a progress file (.json) or a previously downloaded SST/TYD timetable (.xlsx). */
+export const loadSession = async (file) => {
+  const formData = new FormData();
+  formData.append('file', file);
+  try {
+    const response = await apiClient.post('/api/session/load', formData);
+    return response.data;
+  } catch (err) {
+    throw new Error(await errorText(err));
+  }
+};
+
+/** Give a reopened Excel timetable its input spreadsheet so violations can be checked. */
+export const attachInput = async ({ uploadId, file, timetables, manualCells }) => {
+  const formData = new FormData();
+  formData.append('upload_id', uploadId);
+  formData.append('timetables', JSON.stringify(timetables));
+  formData.append('manual_cells', JSON.stringify(manualCells || []));
+  formData.append('file', file);
+  try {
+    const response = await apiClient.post('/api/session/attach-input', formData);
+    return response.data;
+  } catch (err) {
+    throw new Error(await errorText(err));
+  }
+};
+
+/** The uploaded Excel timetable with the edits written into it. */
+export const downloadUpdatedExcel = async ({ uploadId, timetables, filename }) => {
+  try {
+    const response = await apiClient.post('/api/session/updated-excel',
+      { upload_id: uploadId, timetables }, { responseType: 'blob' });
+    saveBlob(response.data, `${String(filename || 'Timetable').replace(/\.xlsx$/i, '')}_updated.xlsx`);
+  } catch (err) {
+    throw new Error(await errorText(err));
   }
 };
 

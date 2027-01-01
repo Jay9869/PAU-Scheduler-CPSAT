@@ -190,3 +190,40 @@
 .constraint-details::-webkit-scrollbar-thumb:hover {
   background: #555;
 }
+
+/* Per-item ignore */
+.constraint-item.ignored-item {
+  color: #8c9199;
+  background: #f4f5f7;
+}
+
+.constraint-item .item-btn {
+  margin-left: 10px;
+  flex-shrink: 0;
+}
+
+.constraint-item .constraint-item-text {
+  flex: 1;
+}
+
+.constraint-details.expanded .constraint-item:has(.item-btn) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ignored-section {
+  margin-top: 8px;
+  border-top: 1px dashed #c4c8ce;
+}
+
+.ignored-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  color: #6c757d;
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+}

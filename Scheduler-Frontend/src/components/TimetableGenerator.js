@@ -3,7 +3,7 @@ import Header from './Header';
 import FileUpload from './FileUpload';
 import TimetableResults from './TimetableResults';
 import InstructionsModal from './InstructionsModal';
-import { uploadFile, generateTimetable, downloadTimetable } from '../services/api';
+import { uploadFile, generateTimetable, downloadTimetable, loadSession, attachInput } from '../services/api';
 import './TimetableGenerator.css';
 
 // Bold + highlight every 'quoted value' in a validation message so the cell to fix stands out
@@ -32,6 +32,7 @@ const TimetableGenerator = () => {
   const [solverWarning, setSolverWarning] = useState(null); // {level, message} when the optimiser fell back or failed
 
   const [generations, setGenerations] = useState('');
+  const [session, setSession] = useState(null); // set when a saved JSON / Excel timetable was reopened
 
   const handleFileSelect = (file) => {
     console.log('File selected:', file);
@@ -40,6 +41,7 @@ const TimetableGenerator = () => {
     setInputValidation(null);
     setGeneratedData([]);
     setUploadId(null); // Reset upload ID
+    setSession(null);
     setGenerations('');
     // Generations selector intentionally not auto-shown (disabled)
   };
@@ -56,6 +58,64 @@ const TimetableGenerator = () => {
     setInputValidation(null);
     setSolverWarning(null);
     setGenerations('');
+    setSession(null);
+  };
+
+  const showSession = (data, openedFrom, extra = {}) => {
+    setSession({
+      name: data.source_file,
+      openedFrom,
+      fromExcel: !!data.from_excel,
+      hasInput: !!data.has_input,
+      hasLecturers: !!data.has_lecturers,
+      manualCells: data.manual_cells || [],
+      groupIdx: data.ui?.currentGroupIdx || 0,
+      ...extra,
+    });
+    setUploadId(data.upload_id);
+    setGeneratedData(data.timetables);
+  };
+
+  // An older Excel timetable has no input data inside it: take the spreadsheet once, then show violations.
+  const handleAttachInput = async ({ file, timetables, manualCells, groupIdx }) => {
+    setError('');
+    try {
+      const data = await attachInput({ uploadId, file, timetables, manualCells });
+      showSession(data, session.openedFrom, { openViolations: true, groupIdx });
+    } catch (err) {
+      setError(err.message || 'Could not use this spreadsheet');
+      window.alert(err.message || 'Could not use this spreadsheet');
+    }
+  };
+
+  const handleReopen = async (file) => {
+    if (isProcessing) return;
+    if (generatedData.length > 0 && !window.confirm(
+      'Replace the timetable on screen? Use "Save Progress" first if you want to keep your changes.')) return;
+
+    setIsProcessing(true);
+    setError('');
+    setProgress(30);
+    setProgressText(`Opening ${file.name}...`);
+    try {
+      const data = await loadSession(file);
+      // Restore what the user had ignored before the timetable is drawn.
+      try {
+        const ui = data.ui || {};
+        window.localStorage.setItem(`ignoredConstraints:${data.upload_id}`, JSON.stringify(ui.ignoredConstraints || []));
+        window.localStorage.setItem(`ignoredViolationItems:${data.upload_id}`, JSON.stringify(ui.ignoredItemKeys || []));
+      } catch (e) { /* storage unavailable: nothing is ignored */ }
+      setSelectedFile(null);
+      setInputValidation(null);
+      setSolverWarning(null);
+      showSession(data, file.name);
+    } catch (err) {
+      setError(err.message || 'Could not open this file');
+    } finally {
+      setIsProcessing(false);
+      setProgress(0);
+      setProgressText('');
+    }
   };
 
   const startGeneration = async (currentUploadId) => {
@@ -141,6 +201,7 @@ const TimetableGenerator = () => {
       setIsProcessing(true);
       setError('');
       setGeneratedData([]);
+      setSession(null);
       setProgress(5);
       setProgressText('Preparing upload...');
 
@@ -275,13 +336,34 @@ const TimetableGenerator = () => {
           showGenerationsSelector={false}
           generations={generations}
           onGenerationsChange={(val) => setGenerations(val)}
+          onLoadProgress={handleReopen}
+          onUpdateExcel={handleReopen}
         />
+
+        {session && !isProcessing && (
+          <div className="session-note" style={{
+            color: '#11214D', backgroundColor: '#deeafe', border: '1px solid #25418e',
+            borderRadius: '4px', padding: '12px', marginTop: '16px', fontSize: '14px'
+          }}>
+            <strong>Opened:</strong> {session.openedFrom}
+            {session.fromExcel && (
+              <div style={{ marginTop: '6px' }}>
+                You can move classes and change rooms, then download the updated Excel file. Only the groups in
+                this file are checked, so clashes with groups outside it are not detected.
+                {!session.hasInput && ' This file was downloaded before input data was stored in it: click View Violations and choose the input spreadsheet it was made from.'}
+              </div>
+            )}
+          </div>
+        )}
 
         {uploadId && !isProcessing && generatedData.length > 0 && (
           <>
             <TimetableResults
+              key={uploadId}
               result={{ timetables: generatedData }}
               uploadId={uploadId}
+              session={session}
+              onAttachInput={handleAttachInput}
             />
           </>
         )}

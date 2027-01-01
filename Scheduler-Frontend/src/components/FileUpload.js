@@ -14,10 +14,21 @@ const FileUpload = ({
   disableGenerate,
   showGenerationsSelector,
   generations,
-  onGenerationsChange
+  onGenerationsChange,
+  onLoadProgress,
+  onUpdateExcel
 }) => {
   const [isDragOver, setIsDragOver] = useState(false);
   const fileInputRef = useRef(null);
+  const progressInputRef = useRef(null);
+  const excelInputRef = useRef(null);
+
+  // Clearing the value lets the same file be chosen again.
+  const pickFile = (handler) => (event) => {
+    const file = event.target.files[0];
+    event.target.value = '';
+    if (file && handler) handler(file);
+  };
 
   const handleCancel = () => {
     // Allow re-selecting the same file after cancel.
@@ -126,6 +137,31 @@ const FileUpload = ({
               accept={process.env.REACT_APP_ALLOWED_FILE_TYPES || '.xlsx,.xls'}
               onChange={handleFileChange}
             />
+          </div>
+
+          <div className="session-buttons">
+            <button
+              type="button"
+              className="generate-btn"
+              disabled={isProcessing}
+              onClick={() => progressInputRef.current && progressInputRef.current.click()}
+            >
+              <span className="btn-icon">⟲</span>
+              Load Previous Timetable (JSON)
+            </button>
+            <button
+              type="button"
+              className="generate-btn"
+              disabled={isProcessing}
+              onClick={() => excelInputRef.current && excelInputRef.current.click()}
+            >
+              <span className="btn-icon">✎</span>
+              Update Existing Excel Timetable
+            </button>
+            <input ref={progressInputRef} type="file" className="file-input" accept=".json"
+              aria-label="Load previous timetable JSON" onChange={pickFile(onLoadProgress)} />
+            <input ref={excelInputRef} type="file" className="file-input" accept=".xlsx"
+              aria-label="Update existing Excel timetable" onChange={pickFile(onUpdateExcel)} />
           </div>
           
           {selectedFile && (

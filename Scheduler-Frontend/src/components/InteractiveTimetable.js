@@ -6,9 +6,12 @@ import { countVisibleViolationCategories } from '../utils/violationCount';
 import MissingClassesModal from './MissingClassesModal';
 import DownloadModal from './DownloadModal';
 import TimetableHelpModal from './TimetableHelpModal';
-import { getRoomsData, getConstraintViolations, saveTimetableChanges, getSavedTimetable, getCourseLecturers } from '../services/api';
+import { getRoomsData, getConstraintViolations, saveTimetableChanges, getSavedTimetable, getCourseLecturers, saveProgress, downloadUpdatedExcel } from '../services/api';
 
-const InteractiveTimetable = ({ timetablesData, uploadId, onSave }) => {
+const InteractiveTimetable = ({ timetablesData, uploadId, onSave, session, onAttachInput }) => {
+  const fromExcel = !!session?.fromExcel; // reopened Excel file
+  const needsInput = !!session && !session.hasInput; // violations cannot be checked until the spreadsheet is given
+  const inputSheetRef = useRef(null);
   const initialSnapshotRef = useRef(null);
   const flashTimerRef = useRef(null);
   const pendingNavRef = useRef(null);
@@ -73,7 +76,7 @@ const InteractiveTimetable = ({ timetablesData, uploadId, onSave }) => {
   const [dragOverCell, setDragOverCell] = useState(null);
   const [selectedCell, setSelectedCell] = useState(null);
   const [roomModalOpen, setRoomModalOpen] = useState(false);
-  const [errorModalOpen, setErrorModalOpen] = useState(false);
+  const [errorModalOpen, setErrorModalOpen] = useState(!!session?.openViolations);
   const [downloadModalOpen, setDownloadModalOpen] = useState(false);
   const [constraintDetails, setConstraintDetails] = useState({});
   const [conflicts, setConflicts] = useState({});
@@ -190,16 +193,16 @@ const InteractiveTimetable = ({ timetablesData, uploadId, onSave }) => {
 
   useEffect(() => {
     setTimetables(normalizeTimetables(timetablesData || []));
-    setCurrentGroupIdx(0);
+    setCurrentGroupIdx(Math.min(Math.max(session?.groupIdx || 0, 0), Math.max((timetablesData || []).length - 1, 0)));
     // Capture a fresh initial snapshot whenever new timetables arrive.
     const normalized = normalizeTimetables(timetablesData || []);
     if (normalized.length > 0) {
       initialSnapshotRef.current = {
         timetables: JSON.parse(JSON.stringify(normalized)),
-        manualCells: [],
+        manualCells: session?.manualCells || [],
       };
     }
-  }, [timetablesData, normalizeTimetables]);
+  }, [timetablesData, normalizeTimetables, session]);
 
   // Keep the search input showing the current selection when closed (Dash-like)
   useEffect(() => {
@@ -257,7 +260,7 @@ const InteractiveTimetable = ({ timetablesData, uploadId, onSave }) => {
   useEffect(() => {
     const loadRoomsData = async () => {
       try {
-        const rooms = await getRoomsData();
+        const rooms = await getRoomsData(uploadId);
         setRoomsData(rooms);
       } catch (error) {
         console.error('Failed to load rooms data:', error);
@@ -267,7 +270,7 @@ const InteractiveTimetable = ({ timetablesData, uploadId, onSave }) => {
     };
 
     loadRoomsData();
-  }, [extractRoomsFromTimetable]);
+  }, [extractRoomsFromTimetable, uploadId]);
 
   // Load constraint violations from backend API
   useEffect(() => {
@@ -521,15 +524,46 @@ const InteractiveTimetable = ({ timetablesData, uploadId, onSave }) => {
     });
   }, [ignoreStorageKey]);
 
+  // Individual violations the user ignored (SST 3-hour block items), also kept in this browser.
+  const itemStorageKey = `ignoredViolationItems:${uploadId || 'current'}`;
+  const [ignoredItemKeys, setIgnoredItemKeys] = useState([]);
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(itemStorageKey);
+      const saved = raw ? JSON.parse(raw) : [];
+      setIgnoredItemKeys(Array.isArray(saved) ? saved.filter(k => typeof k === 'string') : []);
+    } catch (e) {
+      setIgnoredItemKeys([]);
+    }
+  }, [itemStorageKey]);
+
+  const persistItems = useCallback((next) => {
+    try { window.localStorage.setItem(itemStorageKey, JSON.stringify(next)); } catch (e) { /* ignore storage errors */ }
+  }, [itemStorageKey]);
+
+  const handleToggleIgnoreItem = useCallback((key) => {
+    setIgnoredItemKeys((prev) => {
+      const next = prev.includes(key) ? prev.filter(k => k !== key) : [...prev, key];
+      persistItems(next);
+      return next;
+    });
+  }, [persistItems]);
+
+  const handleClearIgnoredItems = useCallback(() => {
+    setIgnoredItemKeys([]);
+    persistItems([]);
+  }, [persistItems]);
+
   const totalViolationCount = useMemo(() => {
     // Categories with at least one violation that the dropdown lists, minus any the user ignored,
     // so the badge and the dropdown can never disagree.
     return countVisibleViolationCategories(
       constraintDetails,
       new Set(Object.values(CONSTRAINT_MAPPING)),
-      ignoredConstraints
+      ignoredConstraints,
+      ignoredItemKeys
     );
-  }, [constraintDetails, ignoredConstraints]);
+  }, [constraintDetails, ignoredConstraints, ignoredItemKeys]);
 
 
   // Recompute local conflicts only (backend provides full constraint violations)
@@ -632,6 +666,7 @@ const InteractiveTimetable = ({ timetablesData, uploadId, onSave }) => {
 
       // Open MissingClassesModal if cell is free
       if (!cell || cell === 'FREE' || String(cell).trim() === '') {
+        if (needsInput) return; // there is no course list to schedule from
         setSelectedCell({ row, col });
         setMissingClassesModalOpen(true);
         return;
@@ -733,13 +768,33 @@ const InteractiveTimetable = ({ timetablesData, uploadId, onSave }) => {
     if (!snapshot || !snapshot.timetables) return;
 
     const restored = JSON.parse(JSON.stringify(snapshot.timetables));
+    const restoredManual = [...(snapshot.manualCells || [])];
     setTimetables(restored);
-    setManualCells([]);
+    setManualCells(restoredManual);
     setSelectedCell(null);
     setRoomModalOpen(false);
 
-    await saveToBackend(restored, []);
+    await saveToBackend(restored, restoredManual);
   };
+
+  const [fileBusy, setFileBusy] = useState(false);
+  const runFileAction = async (action) => {
+    setFileBusy(true);
+    try {
+      await action();
+    } catch (e) {
+      alert(e.message || 'The file could not be created');
+    } finally {
+      setFileBusy(false);
+    }
+  };
+  const handleSaveProgress = () => runFileAction(() => saveProgress({
+    uploadId, timetables, manualCells,
+    ui: { ignoredConstraints, ignoredItemKeys, currentGroupIdx },
+  }));
+  const handleDownloadUpdated = () => runFileAction(() => downloadUpdatedExcel({
+    uploadId, timetables, filename: session?.name,
+  }));
 
   // Get cell class
   const getCellClass = (row, col) => {
@@ -793,12 +848,29 @@ const InteractiveTimetable = ({ timetablesData, uploadId, onSave }) => {
 
         <div className="timetable-controls-row">
           <div className="controls-left">
-            <button className="errors-button" onClick={() => setErrorModalOpen(true)}>
+            <button
+              className="errors-button"
+              onClick={() => (needsInput ? inputSheetRef.current?.click() : setErrorModalOpen(true))}
+            >
               View Violations
               {totalViolationCount > 0 && (
                 <span className="error-notification">{totalViolationCount}</span>
               )}
             </button>
+            {needsInput && (
+              <input
+                ref={inputSheetRef}
+                type="file"
+                accept=".xlsx"
+                style={{ display: 'none' }}
+                aria-label="Input spreadsheet for violation check"
+                onChange={(e) => {
+                  const file = e.target.files[0];
+                  e.target.value = '';
+                  if (file) onAttachInput({ file, timetables, manualCells, groupIdx: currentGroupIdx });
+                }}
+              />
+            )}
             <button className="undo-button" onClick={handleUndoAllChanges} type="button">
               Undo All Changes
             </button>
@@ -841,6 +913,9 @@ const InteractiveTimetable = ({ timetablesData, uploadId, onSave }) => {
           constraintDetails={constraintDetails}
           ignoredConstraints={ignoredConstraints}
           onToggleIgnore={handleToggleIgnore}
+          ignoredItemKeys={ignoredItemKeys}
+          onToggleIgnoreItem={handleToggleIgnoreItem}
+          onClearIgnoredItems={handleClearIgnoredItems}
           timetables={timetables}
           onNavigate={(groupIdx, row, col) => {
             handleNavigate(groupIdx, row, col);
@@ -964,8 +1039,18 @@ const InteractiveTimetable = ({ timetablesData, uploadId, onSave }) => {
       {renderTimetable()}
 
       <div className="download-footer">
-        <button className="download-footer-button" onClick={() => setDownloadModalOpen(true)} type="button">
-          Download Timetables
+        {fromExcel ? (
+          <button className="download-footer-button" onClick={handleDownloadUpdated} disabled={fileBusy} type="button">
+            Download Updated Excel
+          </button>
+        ) : (
+          <button className="download-footer-button" onClick={() => setDownloadModalOpen(true)} type="button">
+            Download Timetables
+          </button>
+        )}
+        <button className="download-footer-button" style={{ marginLeft: '12px' }} onClick={handleSaveProgress}
+          disabled={fileBusy} type="button">
+          Save Progress (JSON)
         </button>
         {constraintsLoading && <div className="constraints-loading">Updating errors…</div>}
       </div>

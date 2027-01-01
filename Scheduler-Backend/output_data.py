@@ -954,7 +954,7 @@ def export_lecturer_timetables():
     return exporter.export_lecturer_timetables()
 
 # New functions that accept data directly from Dash UI and return bytes for browser downloads
-def export_sst_timetables_bytes_from_data(timetable_data):
+def export_sst_timetables_bytes_from_data(timetable_data, course_map=None, source=None):
     """Export SST timetables from Dash UI data and return bytes for download"""
     from io import BytesIO
     
@@ -962,6 +962,8 @@ def export_sst_timetables_bytes_from_data(timetable_data):
         return None, "No timetable data available"
     
     exporter = TimetableExporter()
+    if course_map:
+        exporter.course_data = course_map          # names from the uploaded spreadsheet
     
     # Extract timetables list
     data = timetable_data.get('timetables', []) if isinstance(timetable_data, dict) else timetable_data
@@ -992,6 +994,10 @@ def export_sst_timetables_bytes_from_data(timetable_data):
             safe_sheet_name = re.sub(r'[^\w\s-]', '', program_name)[:31]
             exporter.create_combined_program_sheet(wb, safe_sheet_name, groups)
         
+        # Remember who teaches each class and the input data, so this file can be uploaded and edited again later.
+        from session_restore import embed_data
+        embed_data(wb, [g for groups in sst_programs.values() for g in groups], source)
+
         # Save to BytesIO
         buffer = BytesIO()
         wb.save(buffer)
@@ -1008,7 +1014,7 @@ def export_sst_timetables_bytes_from_data(timetable_data):
         print(error_msg)
         return None, error_msg
 
-def export_tyd_timetables_bytes_from_data(timetable_data):
+def export_tyd_timetables_bytes_from_data(timetable_data, course_map=None, source=None):
     """Export TYD timetables from Dash UI data and return bytes for download"""
     from io import BytesIO
     
@@ -1016,6 +1022,8 @@ def export_tyd_timetables_bytes_from_data(timetable_data):
         return None, "No timetable data available"
     
     exporter = TimetableExporter()
+    if course_map:
+        exporter.course_data = course_map          # names from the uploaded spreadsheet
     
     # Extract timetables list
     data = timetable_data.get('timetables', []) if isinstance(timetable_data, dict) else timetable_data
@@ -1046,6 +1054,10 @@ def export_tyd_timetables_bytes_from_data(timetable_data):
             safe_sheet_name = re.sub(r'[^\w\s-]', '', program_name)[:31]
             exporter.create_combined_program_sheet(wb, safe_sheet_name, groups)
         
+        # Remember who teaches each class and the input data, so this file can be uploaded and edited again later.
+        from session_restore import embed_data
+        embed_data(wb, [g for groups in tyd_programs.values() for g in groups], source)
+
         # Save to BytesIO
         buffer = BytesIO()
         wb.save(buffer)
@@ -1062,7 +1074,7 @@ def export_tyd_timetables_bytes_from_data(timetable_data):
         print(error_msg)
         return None, error_msg
 
-def export_lecturer_timetables_bytes_from_data(timetable_data):
+def export_lecturer_timetables_bytes_from_data(timetable_data, course_map=None):
     """Export lecturer timetables from Dash UI data and return bytes for download"""
     from io import BytesIO
     
@@ -1070,6 +1082,8 @@ def export_lecturer_timetables_bytes_from_data(timetable_data):
         return None, "No timetable data available"
     
     exporter = TimetableExporter()
+    if course_map:
+        exporter.course_data = course_map          # names from the uploaded spreadsheet
     
     # Extract timetables list
     data = timetable_data.get('timetables', []) if isinstance(timetable_data, dict) else timetable_data
